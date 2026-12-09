@@ -24,7 +24,7 @@ export function kf(t, keys, ease = smooth) {
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export function cam(fov = 35) {
-  const c = new THREE.PerspectiveCamera(fov, 720 / 1280, 0.005, 300);
+  const c = new THREE.PerspectiveCamera(fov, 720 / 1280, 0.05, 300);
   return c;
 }
 export function place(c, pos, look, roll = 0) {
@@ -32,10 +32,30 @@ export function place(c, pos, look, roll = 0) {
   c.up.set(Math.sin(roll), Math.cos(roll), 0);
   c.lookAt(...look);
 }
+
 // subtle handheld drift
 export function shake(t, amp = 1, seed = 0) {
   const f = (a, b, c) => Math.sin(t * a + seed) * 0.5 + Math.sin(t * b + seed * 2.3) * 0.3 + Math.sin(t * c + seed * 4.1) * 0.2;
   return [f(1.3, 2.9, 5.1) * 0.006 * amp, f(1.7, 3.3, 4.7) * 0.006 * amp, f(0.9, 2.1, 6.3) * 0.004 * amp];
+}
+
+// sharp camera punch starting at tImpact and decaying smoothly
+export function impactShake(t, tImpact, amp = 3.5, decay = 7.5, freq = 26) {
+  const dt = t - tImpact;
+  if (dt < 0) return [0, 0, 0];
+  const env = Math.exp(-dt * decay) * amp * 0.025;
+  return [
+    Math.sin(dt * freq * 1.13) * env,
+    Math.cos(dt * freq * 1.47) * env * 0.85,
+    Math.sin(dt * freq * 0.89 + 1.2) * env * 0.6,
+  ];
+}
+
+// C0-continuous speed-ramp: runs normal speed before slowStart, slows to slowFactor in [slowStart, slowEnd], resumes normal after
+export function timeWarp(t, slowStart, slowEnd, slowFactor = 0.22) {
+  if (t <= slowStart) return t;
+  if (t <= slowEnd) return slowStart + (t - slowStart) * slowFactor;
+  return slowStart + (slowEnd - slowStart) * slowFactor + (t - slowEnd);
 }
 
 // ---- IK helpers ----

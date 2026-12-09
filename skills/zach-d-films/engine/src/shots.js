@@ -1,311 +1,412 @@
 import * as THREE from 'three';
 import {
   makeFruitWarrior,
-  makeHalvedFruit,
+  makeSliceableWarrior,
   makeSquad,
   makeArena,
   makeTree,
   makeWorldMap,
   gardenAxe,
   gardenShears,
-  glassBottle,
-  hoe,
-  rake,
-  stick,
   glowSprite,
   sparks,
+  slashArc,
+  juiceSplash,
+  dustRing,
   rippleOverlay,
 } from './props.js';
-import { kf, lerp, easeOut, easeInOut, range, V, cam, place, shake } from './anim.js';
+import { lerp, easeOut, easeInOut, range, V, cam, place, shake, impactShake, timeWarp } from './anim.js';
 
-// Preload only the GLB assets used by this reel (or omit REQUIRED_ASSETS to preload all 30)
 export const REQUIRED_ASSETS = [
   'apple', 'lemon', 'pear', 'plum',
-  'apple_halved_0',
+  'lemon_halved_1',
   'garden_axe', 'garden_shears', 'glass_bottle', 'hoe', 'rake', 'stick',
   'colosseum', 'open_field',
   'apple_tree', 'lemon_tree', 'pear_tree', 'plum_tree',
   'world_map_base', 'world_map_regions',
 ];
 
-export const DURATION = 15.0;
+export const DURATION = 18.0;
 
 // [start, text, end?]
 export const CAPTIONS = [
-  [0.0, 'Across the'], [0.7, 'Garden'],
-  [1.4, 'four fruit armies'], [2.2, 'clash for territory'],
-  [3.1, 'But if'], [3.7, 'Lemon Syndicate'], [4.4, 'swings the Axe'],
-  [5.2, 'can Apple hold'],
-  [6.1, 'Each faction'], [7.0, 'brings its own'], [7.9, 'garden arsenal'],
-  [9.1, 'One clean strike'], [10.0, 'in the dust'], [10.9, 'splits a warrior'],
-  [12.1, 'Four legions'], [13.0, 'one Garden'], [13.9, 'Fruit Wars', 14.8],
+  [0.0, 'Across the'], [0.65, 'Garden'], [1.3, 'four fruit armies'], [2.1, 'march to war'],
+  [2.9, 'Twenty two warriors'], [3.9, 'charge the'], [4.8, 'Open Field'],
+  [6.1, 'But when'], [6.8, 'Lemon General'], [7.6, 'leaps in'], [8.4, 'heavy steel hits'],
+  [9.3, 'Pear and Plum'], [10.3, 'spring a flank'], [11.2, 'ambush'],
+  [12.3, 'One clean'], [13.1, 'slow-mo axe'], [14.0, 'splits the raider'],
+  [15.3, 'Four legions'], [16.2, 'one Garden'], [17.0, 'Fruit Wars', 17.85],
 ];
 
 // [fadeInStart, fullStart, fullEnd, fadeOutEnd] to black
-export const FADES = [[2.85, 2.98, 3.06, 3.18]];
+export const FADES = [[5.85, 5.98, 6.04, 6.18]];
 
-function bob(t, freq = 2.8, amp = 0.03) {
-  return Math.abs(Math.sin(t * freq)) * amp;
-}
-
-// ============ SHOT 1: WorldMap diorama sweep (0.0 -> 3.0 s) ============
+// ============ SHOT 1: War Table Command (0.0 -> 2.8 s) — 16 mini-warriors marching on WorldMap ============
 function shot1({ makeStage }) {
-  const scene = makeStage({ shadowSize: 8, sunDir: [-5, 10, 6], sun: 2.4 });
-  const map = makeWorldMap({ withRegions: true, targetWidth: 11 });
+  const scene = makeStage({ shadowSize: 9, sunDir: [-5, 11, 6], sun: 2.4 });
+  const map = makeWorldMap({ withRegions: true, targetWidth: 11.5 });
   scene.add(map);
 
-  const apple = makeFruitWarrior('apple', { height: 0.78 });
-  apple.root.position.set(-0.68, 0.72, 0.25);
-  apple.root.rotation.y = 0.45;
-  apple.attachWeapon(stick({ length: 0.55 }), [0, 0.04, 0], [0.35, 0, -0.55]);
-  scene.add(apple.root);
-
-  const lemon = makeFruitWarrior('lemon', { height: 0.78 });
-  lemon.root.position.set(0.72, 0.72, -0.15);
-  lemon.root.rotation.y = -0.85;
-  lemon.attachWeapon(gardenAxe({ length: 0.65 }), [0, 0.04, 0], [0.35, 0, -0.55]);
-  scene.add(lemon.root);
+  const squads = [
+    { sq: makeSquad('apple', { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.56, generalHeight: 0.72, weapon: 'stick', generalWeapon: 'garden_axe', seed: 1 }), base: [-2.2, 0.25], head: Math.PI / 2 },
+    { sq: makeSquad('lemon', { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.56, generalHeight: 0.72, weapon: 'glass_bottle', generalWeapon: 'garden_axe', seed: 2 }), base: [2.2, -0.25], head: -Math.PI / 2 },
+    { sq: makeSquad('pear',  { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.56, generalHeight: 0.72, weapon: 'hoe', generalWeapon: 'rake', seed: 3 }), base: [-0.25, -2.0], head: 0.08 },
+    { sq: makeSquad('plum',  { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.56, generalHeight: 0.72, weapon: 'garden_shears', generalWeapon: 'garden_shears', seed: 4 }), base: [0.25, 2.0], head: Math.PI - 0.08 },
+  ];
+  squads.forEach(s => scene.add(s.sq.root));
 
   const c = cam(38);
   return {
     scene, camera: c,
     update(t) {
-      apple.setPose({ y: bob(t, 2.8, 0.025), breath: Math.sin(t * 3.1) * 0.025 });
-      lemon.setPose({ y: bob(t + 0.5, 2.8, 0.025), breath: Math.cos(t * 3.1) * 0.025 });
-      const k = easeInOut(range(t, 0, 3.0));
-      const s = shake(t, 0.45);
+      squads.forEach((s, i) => {
+        s.sq.updateBattle(t + i * 0.15, {
+          mode: 'charge',
+          terrain: map,
+          basePos: s.base,
+          heading: s.head,
+          advanceSpeed: 0.26,
+        });
+      });
+      const k = easeInOut(range(t, 0, 2.8));
+      const s = shake(t, 0.55);
       place(
         c,
-        [lerp(-3.4, 0.15, k) + s[0], lerp(5.4, 2.8, k) + s[1], lerp(7.6, 4.9, k)],
-        [0.0, lerp(0.55, 0.95, k), 0.0]
+        [lerp(-2.8, 0.15, k) + s[0], lerp(6.6, 3.6, k) + s[1], lerp(9.2, 6.2, k)],
+        [0, lerp(0.55, 0.85, k), 0]
       );
-      return { dof: { focus: c.position.distanceTo(V(0, 0.9, 0)), aperture: 0.002, maxblur: 0.006 }, bloom: 0.35 };
+      return { dof: { focus: c.position.distanceTo(V(0, 0.85, 0)), aperture: 0.0018, maxblur: 0.005 }, bloom: 0.35 };
     },
   };
 }
 
-// ============ SHOT 2: Slow-mo Garden Axe strike on AppleWarrior in Colosseum (3.0 -> 6.0 s) ============
+// ============ SHOT 2: Massive OpenField Army Charge (2.8 -> 6.0 s) — 22 warriors charging ============
 function shot2({ makeStage }) {
-  const scene = makeStage({ shadowSize: 6, sunDir: [-4, 9, 5], sun: 2.5 });
-  const arena = makeArena('colosseum', { targetWidth: 24 });
-  scene.add(arena);
-
-  const apple = makeFruitWarrior('apple', { height: 1.45 });
-  apple.root.position.set(0.72, 0.15, 0);
-  apple.root.rotation.y = -Math.PI / 2;
-  scene.add(apple.root);
-
-  const lemon = makeFruitWarrior('lemon', { height: 1.45 });
-  lemon.root.position.set(-0.78, 0.15, 0.05);
-  lemon.root.rotation.y = Math.PI / 2;
-  const axe = lemon.attachWeapon(gardenAxe({ length: 1.1 }), [0, 0.06, 0], [0.3, 0, -0.5]);
-  scene.add(lemon.root);
-
-  const hitMesh = apple.getHitMesh();
-  const ripple = rippleOverlay(hitMesh);
-  const sp = sparks(110, { speed: 1.9, spread: 1.3, gravity: -3.2, life: 0.85, size: 0.028, seed: 7, color: [1, 0.55, 0.18], dir: V(1, 0.4, 0.2) });
-  sp.position.set(0.42, 0.85, 0.05);
-  scene.add(sp);
-  const flash = glowSprite(0xff8040, 0.45);
-  flash.position.set(0.42, 0.85, 0.05);
-  scene.add(flash);
-
-  const TI = 1.65; // impact moment inside shot
-  const c = cam(38);
-  return {
-    scene, camera: c,
-    update(t) {
-      const windup = easeInOut(range(t, 0.2, 1.1));
-      const swing = easeOut(range(t, 1.1, TI));
-      const follow = easeOut(range(t, TI, 2.9));
-
-      lemon.setPose({
-        y: bob(t, 3.0, 0.04) * (1 - swing),
-        leanX: lerp(0, -0.22, windup) + lerp(0, 0.52, swing) - lerp(0, 0.22, follow),
-        squash: 1 - 0.08 * swing + 0.06 * follow,
-      });
-      axe.rotation.set(0.15 + lerp(-0.55, 0.55, swing), 0, -0.85);
-
-      const recoil = easeOut(range(t, TI, TI + 0.45));
-      apple.setPose({
-        y: recoil * 0.08,
-        leanZ: -recoil * 0.26,
-        squash: 1 - 0.18 * Math.sin(recoil * Math.PI),
-        breath: Math.sin(t * 2.5) * 0.015,
-      });
-
-      const it = t - TI;
-      sp.update(it);
-      const rip = range(t, TI, TI + 1.1);
-      ripple.material.uniforms.uCenter.value.set(-0.22, 0.0, 0.05);
-      ripple.material.uniforms.uRadius.value = rip * 1.1;
-      ripple.material.uniforms.uAmp.value = it >= 0 ? Math.max(0, 1 - rip) * 1.25 : 0;
-      ripple.material.uniforms.uTime.value = Math.max(0, it);
-
-      const f = it >= 0 && it < 0.3 ? Math.sin((it / 0.3) * Math.PI) : 0;
-      flash.scale.setScalar(0.15 + f * 0.75);
-      flash.material.opacity = f * 0.85;
-
-      const k = easeInOut(range(t, 0, 3.0));
-      const impShake = it >= 0 && it < 0.4 ? shake(t * 14, 2.6 * (1 - it / 0.4)) : shake(t, 0.4);
-      place(
-        c,
-        [lerp(-0.35, 0.25, k) + impShake[0], lerp(1.35, 1.2, k) + impShake[1], lerp(6.2, 5.0, k)],
-        [lerp(0.0, 0.15, k), 0.9, 0]
-      );
-      return { dof: { focus: c.position.distanceTo(V(0.1, 0.9, 0)), aperture: 0.0022, maxblur: 0.006 }, bloom: 0.55 };
-    },
-  };
-}
-
-// ============ SHOT 3: OpenField Orchard — Pear & Plum with Garden Arsenal (6.0 -> 9.0 s) ============
-function shot3({ makeStage }) {
-  const scene = makeStage({ shadowSize: 9, sunDir: [-5, 11, 6], sun: 2.3 });
-  const field = makeArena('open_field', { targetWidth: 26 });
+  const scene = makeStage({ shadowSize: 14, sunDir: [-6, 12, 7], sun: 2.4 });
+  const field = makeArena('open_field', { targetWidth: 28 });
   scene.add(field);
 
   const treeSpecs = [
-    ['apple', -3.8, -3.5, 4.0],
-    ['lemon', 4.0, -3.2, 3.9],
-    ['pear', -3.4, 2.8, 4.2],
-    ['plum', 3.6, 2.6, 4.1],
+    ['apple', -6.8, -5.0, 4.4],
+    ['lemon', 6.8, -4.6, 4.3],
+    ['pear', -5.4, 5.2, 4.5],
+    ['plum', 5.6, 5.0, 4.4],
   ];
   for (const [kind, x, z, h] of treeSpecs) {
     const tr = makeTree(kind, { height: h });
-    tr.position.set(x, 0.12, z);
+    tr.position.set(x, field.surfaceY(x, z), z);
     scene.add(tr);
   }
 
-  const pear = makeFruitWarrior('pear', { height: 1.5 });
-  pear.root.position.set(-0.78, 0.14, 0.15);
-  pear.root.rotation.y = 0.6;
-  pear.attachWeapon(gardenShears({ length: 0.9 }), [0, 0.06, 0], [0.4, 0, -0.45]);
-  scene.add(pear.root);
+  const appleArmy = makeSquad('apple', {
+    count: 10, columns: 4, spacing: 0.95,
+    soldierHeight: 1.24, generalHeight: 1.58,
+    weapon: 'stick', generalWeapon: 'garden_axe', seed: 5,
+  });
+  const lemonArmy = makeSquad('lemon', {
+    count: 10, columns: 4, spacing: 0.95,
+    soldierHeight: 1.24, generalHeight: 1.58,
+    weapon: 'garden_shears', generalWeapon: 'garden_axe', seed: 9,
+  });
+  scene.add(appleArmy.root, lemonArmy.root);
 
-  const plum = makeFruitWarrior('plum', { height: 1.45 });
-  plum.root.position.set(0.80, 0.14, -0.1);
-  plum.root.rotation.y = -0.65;
-  plum.attachWeapon(rake({ length: 1.15 }), [0, 0.04, 0], [0.3, 0, -0.4]);
-  scene.add(plum.root);
+  const c = cam(44);
+  return {
+    scene, camera: c,
+    update(t) {
+      appleArmy.updateBattle(t, {
+        mode: 'charge', terrain: field,
+        basePos: [-3.2, 0.25], heading: Math.PI / 2, advanceSpeed: 0.95,
+      });
+      lemonArmy.updateBattle(t, {
+        mode: 'charge', terrain: field,
+        basePos: [3.2, -0.25], heading: -Math.PI / 2, advanceSpeed: 0.95,
+      });
 
-  const wHoe = hoe({ length: 1.05 }); wHoe.position.set(-0.2, 0.16, 1.2); wHoe.rotation.set(Math.PI / 2, 0.4, 0.3); scene.add(wHoe);
-  const wBottle = glassBottle({ length: 0.5 }); wBottle.position.set(0.32, 0.15, 1.05); scene.add(wBottle);
+      const k = easeInOut(range(t, 0, 3.2));
+      const s = shake(t * 2.4, 1.2);
+      place(
+        c,
+        [lerp(-2.4, 0.8, k) + s[0], lerp(2.2, 1.35, k) + s[1], lerp(9.8, 6.8, k)],
+        [0, lerp(0.85, 0.78, k), 0]
+      );
+      return { dof: { focus: c.position.distanceTo(V(0, 0.85, 0)), aperture: 0.0016, maxblur: 0.005 }, bloom: 0.35 };
+    },
+  };
+}
 
+// ============ SHOT 3: Frontline Clash & Heavy Axe Shockwave (6.0 -> 9.2 s) ============
+function shot3({ makeStage }) {
+  const scene = makeStage({ shadowSize: 10, sunDir: [-4, 10, 6], sun: 2.5 });
+  const arena = makeArena('colosseum', { targetWidth: 24 });
+  scene.add(arena);
+
+  // Background clashing squads
+  const bgApple = makeSquad('apple', { count: 5, columns: 3, spacing: 0.95, soldierHeight: 1.2, generalHeight: 1.45, weapon: 'stick', seed: 11 });
+  const bgLemon = makeSquad('lemon', { count: 5, columns: 3, spacing: 0.95, soldierHeight: 1.2, generalHeight: 1.45, weapon: 'garden_shears', seed: 12 });
+  scene.add(bgApple.root, bgLemon.root);
+
+  // Foreground generals duel
+  const appleGen = makeFruitWarrior('apple', { height: 1.62 });
+  appleGen.placeOn(arena, 0.78, 0.35, -Math.PI / 2);
+  appleGen.attachWeapon(gardenAxe({ length: 1.15 }));
+  scene.add(appleGen.root);
+
+  const lemonGen = makeFruitWarrior('lemon', { height: 1.62 });
+  lemonGen.placeOn(arena, -1.35, 0.35, Math.PI / 2);
+  lemonGen.attachWeapon(gardenAxe({ length: 1.2 }));
+  scene.add(lemonGen.root);
+
+  const hitMesh = appleGen.getHitMesh();
+  const ripple = rippleOverlay(hitMesh);
+  const slash = slashArc(0xffe07d, 1.3);
+  slash.position.set(0.45, 0.95, 0.45);
+  scene.add(slash);
+
+  const sp = sparks(130, { speed: 2.5, spread: 1.5, gravity: -4.0, life: 0.85, size: 0.032, seed: 7, color: [1, 0.6, 0.2], dir: V(1, 0.5, 0.2) });
+  sp.position.set(0.45, 0.95, 0.38);
+  scene.add(sp);
+
+  const ring = dustRing(0xd8caa8);
+  ring.position.set(0.45, arena.surfaceY(0.45, 0.35) + 0.02, 0.35);
+  scene.add(ring);
+
+  const flash = glowSprite(0xff9a44, 0.55);
+  flash.position.set(0.45, 0.95, 0.42);
+  scene.add(flash);
+
+  const TI = 1.45;
   const c = cam(38);
   return {
     scene, camera: c,
     update(t) {
-      pear.setPose({ y: bob(t, 3.2, 0.05), leanZ: Math.sin(t * 2.2) * 0.08, breath: Math.sin(t * 3.0) * 0.02 });
-      plum.setPose({ y: bob(t + 0.6, 3.2, 0.05), leanZ: -Math.sin(t * 2.2) * 0.08, breath: Math.cos(t * 3.0) * 0.02 });
-      const k = easeInOut(range(t, 0, 3.0));
-      const s = shake(t, 0.45);
-      place(
-        c,
-        [lerp(-1.6, 1.5, k) + s[0], lerp(1.85, 1.55, k) + s[1], lerp(6.6, 5.8, k)],
-        [0, 0.95, 0.1]
-      );
-      return { dof: { focus: c.position.distanceTo(V(0, 0.95, 0.1)), aperture: 0.0018, maxblur: 0.006 }, bloom: 0.35 };
-    },
-  };
-}
+      const wt = timeWarp(t, 1.12, 2.25, 0.24);
 
-// ============ SHOT 4: Slow-mo slice — Apple splits into Halved_0 (9.0 -> 12.0 s) ============
-function shot4({ makeStage }) {
-  const scene = makeStage({ shadowSize: 4, sunDir: [-3, 8, 5], sun: 2.5 });
-  const arena = makeArena('colosseum', { targetWidth: 24 });
-  scene.add(arena);
+      bgApple.updateBattle(wt, { mode: 'clash', terrain: arena, basePos: [-1.45, -2.1], heading: Math.PI / 2 });
+      bgLemon.updateBattle(wt, { mode: 'clash', terrain: arena, basePos: [1.45, -2.1], heading: -Math.PI / 2 });
 
-  const halved = makeHalvedFruit('apple', 0, { height: 1.45 });
-  halved.root.position.set(0, 0.15, 0);
-  scene.add(halved.root);
+      // Lemon General leaps then unleashes SwingHeavy
+      const leapK = easeInOut(range(wt, 0.0, 0.8));
+      const lx = lerp(-1.45, -0.35, leapK);
+      lemonGen.placeOn(arena, lx, 0.35, Math.PI / 2);
+      if (wt < 0.65) {
+        lemonGen.animate('Jump', wt, { speed: 1.0, loop: false });
+      } else {
+        const b = range(wt, 0.65, 0.82);
+        lemonGen.animate('SwingHeavy', wt - 0.65, { speed: 1.35, loop: false, blendFrom: 'Jump', blend: b });
+      }
 
-  const axe = gardenAxe({ length: 1.15 });
-  scene.add(axe);
+      // Apple General braces then takes Hit
+      if (wt < TI - 0.1) {
+        appleGen.animate('Idle', wt, { speed: 1.2, loop: true });
+      } else {
+        appleGen.animate('Hit', wt - (TI - 0.1), { speed: 1.0, loop: false });
+        const push = easeOut(range(wt, TI, TI + 0.4)) * 0.25;
+        appleGen.placeOn(arena, 0.78 + push, 0.35, -Math.PI / 2);
+      }
 
-  const sp = sparks(140, { speed: 2.4, spread: 1.6, gravity: -2.8, life: 0.95, size: 0.032, seed: 19, color: [1, 0.85, 0.4], dir: V(0, 0.7, 0.4) });
-  sp.position.set(0, 0.95, 0);
-  scene.add(sp);
-
-  const flash = glowSprite(0xfff0b0, 0.65);
-  flash.position.set(0, 0.95, 0.15);
-  scene.add(flash);
-
-  const c = cam(36);
-  return {
-    scene, camera: c,
-    update(t) {
-      const slice = easeOut(range(t, 0.35, 2.4));
-      halved.setSplit(slice * 0.28, slice * 0.18, 0);
-
-      const pass = easeInOut(range(t, 0.0, 1.15));
-      axe.position.set(lerp(-1.5, 1.7, pass), lerp(1.55, 0.55, pass), lerp(0.5, -0.35, pass));
-      axe.rotation.set(0.3, 0.4, lerp(1.2, -1.5, pass));
-
-      const it = t - 0.45;
+      const it = wt - TI;
       sp.update(it);
-      const f = it >= 0 && it < 0.3 ? Math.sin((it / 0.3) * Math.PI) : 0;
-      flash.scale.setScalar(0.2 + f * 0.9);
-      flash.material.opacity = f * 0.9;
+      slash.update(it + 0.08, 0.28);
+      ring.update(it, 2.5, 0.7);
 
-      const k = easeInOut(range(t, 0, 3.0));
-      const s = shake(t * 3, it >= 0 && it < 0.45 ? 1.8 : 0.4);
+      const rip = range(wt, TI, TI + 1.0);
+      ripple.material.uniforms.uCenter.value.set(-0.22, 0.0, 0.06);
+      ripple.material.uniforms.uRadius.value = rip * 1.15;
+      ripple.material.uniforms.uAmp.value = it >= 0 ? Math.max(0, 1 - rip) * 1.35 : 0;
+      ripple.material.uniforms.uTime.value = Math.max(0, it);
+
+      const f = it >= 0 && it < 0.28 ? Math.sin((it / 0.28) * Math.PI) : 0;
+      flash.scale.setScalar(0.18 + f * 0.85);
+      flash.material.opacity = f * 0.92;
+
+      const k = easeInOut(range(t, 0, 3.2));
+      const imp = impactShake(wt, TI, 3.2, 7.0);
+      const drift = shake(t, 0.45);
       place(
         c,
-        [lerp(-0.85, 0.85, k) + s[0], lerp(1.3, 1.4, k) + s[1], lerp(5.2, 5.5, k)],
-        [0, 0.85, 0]
+        [lerp(-0.4, 0.35, k) + imp[0] + drift[0], lerp(1.1, 0.95, k) + imp[1] + drift[1], lerp(5.9, 4.7, k) + imp[2]],
+        [lerp(-0.15, 0.2, k), 0.88, 0.25]
       );
-      return { dof: { focus: c.position.distanceTo(V(0, 0.85, 0)), aperture: 0.0022, maxblur: 0.006 }, bloom: 0.6 };
+      return { dof: { focus: c.position.distanceTo(V(0.15, 0.9, 0.35)), aperture: 0.002, maxblur: 0.006 }, bloom: 0.6 };
     },
   };
 }
 
-// ============ SHOT 5: Payoff — All 4 Faction Generals & Squads in Staggered 2x2 Formation (12.0 -> 15.0 s) ============
-function shot5({ makeStage }) {
-  const scene = makeStage({ shadowSize: 10, sunDir: [-5, 10, 6], sun: 2.4 });
-  const arena = makeArena('colosseum', { targetWidth: 24 });
-  scene.add(arena);
+// ============ SHOT 4: Pear & Plum Flank Ambush (9.2 -> 12.2 s) — 16 warriors on OpenField ============
+function shot4({ makeStage }) {
+  const scene = makeStage({ shadowSize: 12, sunDir: [-5, 11, 6], sun: 2.35 });
+  const field = makeArena('open_field', { targetWidth: 28 });
+  scene.add(field);
 
-  const roster = [
-    ['apple', -1.25, 1.2, 0.25, 'stick', 'garden_axe'],
-    ['lemon', 1.25, 1.2, -0.25, 'glass_bottle', 'garden_axe'],
-    ['pear', -1.4, -1.5, 0.15, 'hoe', 'rake'],
-    ['plum', 1.4, -1.5, -0.15, 'stick', 'garden_shears'],
-  ];
-  const squads = roster.map(([kind, x, z, ry, w, gw]) => {
-    const sq = makeSquad(kind, {
-      count: 2, columns: 2, spacing: 0.82,
-      soldierHeight: 1.12, generalHeight: 1.48,
-      weapon: w, generalWeapon: gw,
-    });
-    sq.root.position.set(x, 0.15, z);
-    sq.root.rotation.y = ry;
-    scene.add(sq.root);
-    return sq;
-  });
+  for (const [kind, x, z, h] of [['pear', -4.2, -3.6, 4.3], ['plum', 4.4, -3.4, 4.2], ['apple', -4.6, 3.8, 4.0]]) {
+    const tr = makeTree(kind, { height: h });
+    tr.position.set(x, field.surfaceY(x, z), z);
+    scene.add(tr);
+  }
+
+  const pearSq = makeSquad('pear', { count: 6, columns: 3, spacing: 0.95, soldierHeight: 1.24, generalHeight: 1.58, weapon: 'hoe', generalWeapon: 'rake', seed: 14 });
+  const plumSq = makeSquad('plum', { count: 6, columns: 3, spacing: 0.95, soldierHeight: 1.24, generalHeight: 1.58, weapon: 'garden_shears', generalWeapon: 'garden_shears', seed: 15 });
+  scene.add(pearSq.root, plumSq.root);
+
+  // Foreground Lemon raider knocked down by Pear's Rake
+  const lemonTarget = makeFruitWarrior('lemon', { height: 1.4 });
+  lemonTarget.placeOn(field, 0.0, 1.35, -0.4);
+  scene.add(lemonTarget.root);
+
+  const ring = dustRing(0xcab998);
+  ring.position.set(0.0, field.surfaceY(0.0, 1.35) + 0.02, 1.35);
+  scene.add(ring);
 
   const c = cam(40);
   return {
     scene, camera: c,
     update(t) {
-      squads.forEach((sq, i) => {
-        sq.setMarch(t + i * 0.4, { speed: 2.8, amp: 0.04, lean: 0.05 });
-      });
+      pearSq.updateBattle(t, { mode: 'clash', terrain: field, basePos: [-1.8, 0.1], heading: 0.85, clashTime: 0.55 });
+      plumSq.updateBattle(t, { mode: 'charge', terrain: field, basePos: [3.1, -0.4], heading: -0.95, advanceSpeed: 0.75 });
+
+      if (t < 1.15) {
+        lemonTarget.animate('Hit', t, { speed: 1.15, loop: false });
+      } else {
+        const b = range(t, 1.15, 1.35);
+        lemonTarget.animate('Flail', t - 1.15, { speed: 1.3, loop: true, blendFrom: 'Hit', blend: b });
+      }
+      ring.update(t - 1.25, 1.9, 0.65);
+
       const k = easeInOut(range(t, 0, 3.0));
-      const s = shake(t, 0.4);
+      const imp = impactShake(t, 1.25, 2.2, 7.5);
+      const s = shake(t, 0.5);
       place(
         c,
-        [lerp(-0.9, 0.9, k) + s[0], lerp(3.3, 2.9, k) + s[1], lerp(11.8, 10.6, k)],
-        [0, 0.95, -0.15]
+        [lerp(-1.5, 1.4, k) + imp[0] + s[0], lerp(1.85, 1.45, k) + imp[1] + s[1], lerp(8.6, 7.2, k)],
+        [0, 0.85, 0.2]
       );
-      return { dof: { focus: c.position.distanceTo(V(0, 0.95, -0.15)), aperture: 0.0014, maxblur: 0.004 }, bloom: 0.4 };
+      return { dof: { focus: c.position.distanceTo(V(0, 0.85, 0.3)), aperture: 0.0018, maxblur: 0.005 }, bloom: 0.35 };
+    },
+  };
+}
+
+// ============ SHOT 5: Bullet-Time Warrior Slice (12.2 -> 15.2 s) ============
+function shot5({ makeStage }) {
+  const scene = makeStage({ shadowSize: 6, sunDir: [-3, 9, 5], sun: 2.5 });
+  const arena = makeArena('colosseum', { targetWidth: 24 });
+  scene.add(arena);
+
+  // Apple General leaps and cleaves Lemon Raider cleanly in two
+  const attacker = makeFruitWarrior('apple', { height: 1.58 });
+  attacker.placeOn(arena, -1.35, 0.0, Math.PI / 2);
+  attacker.attachWeapon(gardenAxe({ length: 1.2 }));
+  scene.add(attacker.root);
+
+  const victim = makeSliceableWarrior('lemon', { variant: 1, height: 1.45, weapon: 'garden_shears' });
+  victim.placeOn(arena, 0.25, 0.0, -0.35);
+  scene.add(victim.root);
+
+  const slash = slashArc(0xffee58, 0.78);
+  slash.position.set(0.25, 0.88, 0.25);
+  slash.rotation.set(0.2, -0.35, 0);
+  scene.add(slash);
+
+  const juice = juiceSplash('lemon', 100, { speed: 2.9, spread: 1.5, gravity: -7.2, life: 0.9, size: 0.052, seed: 29 });
+  juice.position.set(0.25, 0.85, 0.0);
+  scene.add(juice);
+
+  const sp = sparks(110, { speed: 2.4, spread: 1.6, gravity: -4.0, life: 0.85, size: 0.032, seed: 19, color: [1, 0.85, 0.35], dir: V(0, 0.7, 0.3) });
+  sp.position.set(0.25, 0.85, 0.05);
+  scene.add(sp);
+
+  const flash = glowSprite(0xfff4b0, 0.65);
+  flash.position.set(0.25, 0.85, 0.2);
+  scene.add(flash);
+
+  const TI = 1.05;
+  const c = cam(38);
+  return {
+    scene, camera: c,
+    update(t) {
+      const wt = timeWarp(t, 0.85, 2.05, 0.22);
+
+      // Attacker strides forward then delivers SwingHeavy
+      const stepK = easeInOut(range(wt, 0.0, 0.85));
+      attacker.placeOn(arena, lerp(-1.45, -0.68, stepK), 0.0, Math.PI / 2);
+      if (wt < 0.35) {
+        attacker.animate('Walk', wt, { speed: 1.8, loop: true });
+      } else {
+        const b = range(wt, 0.35, 0.52);
+        attacker.animate('SwingHeavy', wt - 0.35, { speed: 1.5, loop: false, blendFrom: 'Walk', blend: b });
+      }
+
+      // Victim swaps seamlessly from animated warrior -> two solid tumbling halves at TI
+      victim.updateSlice(wt, TI, { preClip: 'Idle', hitClip: 'Hit', hitPreLead: 0.2, speed: 1.25, upSpeed: 1.35, gravity: 7.2, spin: 2.4 });
+
+      const it = wt - TI;
+      slash.update(it, 0.24);
+      juice.update(it);
+      sp.update(it);
+
+      const f = it >= 0 && it < 0.25 ? Math.sin((it / 0.25) * Math.PI) : 0;
+      flash.scale.setScalar(0.18 + f * 0.9);
+      flash.material.opacity = f * 0.9;
+
+      const k = easeInOut(range(t, 0, 3.0));
+      const imp = impactShake(wt, TI, 3.4, 6.5);
+      const s = shake(t * 2, 0.45);
+      place(
+        c,
+        [lerp(-0.55, 0.65, k) + imp[0] + s[0], lerp(1.05, 1.15, k) + imp[1] + s[1], lerp(4.8, 5.2, k)],
+        [0.12, 0.78, 0]
+      );
+      return { dof: { focus: c.position.distanceTo(V(0.12, 0.8, 0)), aperture: 0.002, maxblur: 0.006 }, bloom: 0.58 };
+    },
+  };
+}
+
+// ============ SHOT 6: Grand 4-Legion Colosseum Rally (15.2 -> 18.0 s) — 28 warriors ============
+function shot6({ makeStage }) {
+  const scene = makeStage({ shadowSize: 14, sunDir: [-6, 12, 7], sun: 2.45 });
+  const arena = makeArena('colosseum', { targetWidth: 26 });
+  scene.add(arena);
+
+  const roster = [
+    { kind: 'apple', base: [-1.45, 1.4], head: 0.22, w: 'stick', gw: 'garden_axe', seed: 21 },
+    { kind: 'lemon', base: [1.45, 1.4], head: -0.22, w: 'glass_bottle', gw: 'garden_axe', seed: 22 },
+    { kind: 'pear',  base: [-1.75, -1.85], head: 0.14, w: 'hoe', gw: 'rake', seed: 23 },
+    { kind: 'plum',  base: [1.75, -1.85], head: -0.14, w: 'stick', gw: 'garden_shears', seed: 24 },
+  ];
+  const squads = roster.map(r => {
+    const sq = makeSquad(r.kind, {
+      count: 6, columns: 3, spacing: 0.78,
+      soldierHeight: 1.14, generalHeight: 1.54,
+      weapon: r.w, generalWeapon: r.gw, seed: r.seed,
+    });
+    scene.add(sq.root);
+    return { ...r, sq };
+  });
+
+  const c = cam(42);
+  return {
+    scene, camera: c,
+    update(t) {
+      squads.forEach((s, i) => {
+        s.sq.updateBattle(t + i * 0.25, { mode: 'rally', terrain: arena, basePos: s.base, heading: s.head });
+      });
+      const k = easeInOut(range(t, 0, 2.8));
+      const s = shake(t, 0.55);
+      place(
+        c,
+        [lerp(-1.1, 1.1, k) + s[0], lerp(2.55, 2.9, k) + s[1], lerp(13.2, 11.4, k)],
+        [0, 0.95, -0.2]
+      );
+      return { dof: { focus: c.position.distanceTo(V(0, 0.95, -0.2)), aperture: 0.0014, maxblur: 0.004 }, bloom: 0.4 };
     },
   };
 }
 
 export const SHOTS = [
-  { start: 0.0, end: 3.0, build: shot1 },
-  { start: 3.0, end: 6.0, build: shot2 },
-  { start: 6.0, end: 9.0, build: shot3 },
-  { start: 9.0, end: 12.0, build: shot4 },
-  { start: 12.0, end: 15.0, build: shot5 },
+  { start: 0.0, end: 2.8, build: shot1 },
+  { start: 2.8, end: 6.0, build: shot2 },
+  { start: 6.0, end: 9.2, build: shot3 },
+  { start: 9.2, end: 12.2, build: shot4 },
+  { start: 12.2, end: 15.2, build: shot5 },
+  { start: 15.2, end: 18.0, build: shot6 },
 ];

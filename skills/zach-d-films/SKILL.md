@@ -15,7 +15,7 @@ description: Makes a 3D cartoon "what if" explainer short (9:16) in the style of
 └──────────────────────┘
 ```
 
-A worked Fruit Wars example comes with it: `engine/` is a finished 24 s short, "Could Apple survive the Garden Axe?" (5 shots: a WorldMap diorama sweep, a slow-motion Garden Axe strike in the Colosseum with sparks and a red force ripple, an OpenField orchard showcase with Pear and Plum warriors, a slow-motion slice into `apple_halved_0`, and a 4-hero Colosseum payoff). It ships without its voiceover, so you bring a voice. Not affiliated with Zack D. Films; "the style" means the format: a question, a misconception, a "But" twist, building examples and a payoff.
+A worked Fruit Wars example comes with it: `engine/` is a finished 18 s short, "Fruit Wars: The Battle for the Garden" (6 shots: a 16-warrior WorldMap strategic march, a 22-warrior OpenField army charge, a Colosseum general clash with speed-ramped `timeWarp` + `slashArc` + red force ripple, a Pear & Plum flank ambush, a bullet-time clean slice into `lemon_halved_1` with `juiceSplash`, and a 28-warrior 4-legion Colosseum rally). It ships without its voiceover, so you bring a voice. Not affiliated with Zack D. Films; "the style" means the format: a question, a misconception, a "But" twist, building examples and a payoff.
 
 ## First use
 Resolve `SKILL_DIR` to the directory containing this `SKILL.md` file, and `KIT` to `<SKILL_DIR>/../../kit`.
@@ -45,9 +45,9 @@ Needs ffmpeg, Node.js 18+, and Python 3.10–3.13 (for Kokoro voice + Parakeet a
 | File | What |
 |---|---|
 | `src/shots.js` | **The edit.** `REQUIRED_ASSETS` (list of `MODEL_MANIFEST` keys to preload), `CAPTIONS` (`[start, text, end?]`), `FADES` (dips to black), `DURATION`, one function per shot and the `SHOTS` list (`{start, end, build}`). A shot's `build({makeStage})` returns `{scene, camera, update(t)}`; `update` gets time inside the shot and may return `{dof, bloom, exposure}`. |
-| `src/assets.js` | **Fruit Wars GLB loader & builders.** `MODEL_MANIFEST` (30 `.glb` files under `assets/models/`), `preloadAssets(keys)`, `cloneModel(key, opts)`, `makeFruitWarrior(kind, {height})` (`'apple'`, `'lemon'`, `'pear'`, `'plum'`; exposes `setPose`, `attachWeapon`, `getHitMesh`), `makeSquad(kind, {count, columns, spacing, soldierHeight, includeGeneral, generalHeight, weapon, generalWeapon})` (army squad with taller general + ranked soldiers and `setMarch(t)`), `makeHalvedFruit(kind, variant, {height})` (`variant` `0..2`; exposes `setSplit(dist, angle, dropY)`), `makeWeapon(kind, {length})`, `makeArena(kind, {targetWidth})` (`'colosseum'`, `'open_field'`), `makeTree(kind, {height})` (`'apple'`, `'lemon'`, `'pear'`, `'plum'`), `makeWorldMap({withRegions, targetWidth})`. |
-| `src/props.js` | Weapon shorthands (`gardenAxe`, `gardenShears`, `glassBottle`, `hoe`, `rake`, `stick`), re-exports of `src/assets.js` builders, plus VFX (`glowSprite`, `sparks`, `streak`, `rippleOverlay`, `shadow`, `box`). |
-| `src/anim.js` | `kf` keyframes, easings, `range`, `cam(fov)`, `place(camera, pos, look)`, `shake`, `ikArm`. |
+| `src/assets.js` | **Fruit Wars GLB loader, skeletal animation & grounding.** `MODEL_MANIFEST` (30 `.glb` files under `assets/models/`), `preloadAssets(keys)`, `surfaceY(terrain, x, z)`, `cloneModel(key, opts)`, `makeFruitWarrior(kind, {height})` (17 skeletal clips via `.animate(clip, t, {speed, loop, blendFrom, blend})`: `Idle`, `Walk`, `Hop`, `Jump`, `Swing`, `SwingHeavy`, `Hit`, `Knockdown`, `Death`, `GetUp`, `Shove`, `GatePush`, `Flail`, etc.; `.attachWeapon(...)` locked to `Hand_R`/`Hand_L` bone; `.placeOn(terrain, x, z, rotY)`), `makeSliceableWarrior(kind, {variant, height, weapon})` (`updateSlice(t, tImpact)` swaps animated warrior into physics-tumbling halves), `makeHalvedFruit(kind, variant, {height})`, `makeSquad(kind, {count, columns, spacing, soldierHeight, includeGeneral, generalHeight, weapon, generalWeapon})` (`updateBattle(t, {mode, terrain, advanceSpeed, heading, basePos})`), `makeWeapon`, `makeArena`, `makeTree`, `makeWorldMap`. |
+| `src/props.js` | Weapon shorthands (`gardenAxe`, `gardenShears`, `glassBottle`, `hoe`, `rake`, `stick`), re-exports of `src/assets.js` builders, plus VFX (`glowSprite`, `sparks`, `slashArc`, `juiceSplash`, `dustRing`, `streak`, `rippleOverlay`, `shadow`, `box`). |
+| `src/anim.js` | `kf` keyframes, easings, `range`, `cam(fov)`, `place(camera, pos, look)`, `shake`, `impactShake`, `timeWarp(t, slowStart, slowEnd, slowFactor)`, `ikArm`. |
 | `src/textures.js` | Deterministic `rng` and radial `glowTexture` used by VFX sprites and sparks. |
 | `src/main.js` | Preloads `REQUIRED_ASSETS`, sets up renderer, sky, lighting, depth of field, bloom, grade, and `window.renderAt(t)`. |
 
@@ -62,10 +62,13 @@ Needs ffmpeg, Node.js 18+, and Python 3.10–3.13 (for Kokoro voice + Parakeet a
 4. **Captions.** `"$PY" "$KIT/words.py" audio/vo.wav script.json` writes `audio/vo.words.json` (the voiceover's name with `.words.json`). Then `python3 captions.py audio/vo.words.json` prints `CAPTIONS` and `DURATION` to paste over the ones in `src/shots.js`. Set `FADES` around your "But" cut (the example dips at 6.2 s), or `[]`.
 5. **Shots.** Plan a shot every 2 to 4 s (8 to 10 for 30 s, 3 for 10 s), cutting on caption beats, the mechanism shot longest. List every asset key your shots instantiate in `REQUIRED_ASSETS` at the top of `src/shots.js` (so only needed `.glb` files are preloaded). Write one function per shot by copying the closest example, change the warriors, weapons, arenas, poses and camera, and list them in `SHOTS` with start and end times (delete the example functions you don't use).
    - `update(t)` must depend only on `t`: a render can start in the middle of a shot.
-   - Use `warrior.setPose({ y, rotY, leanX, leanZ, squash, breath })` and `halved.setSplit(dist, angle, dropY)` with deterministic functions of `t`.
+   - Always ground characters and armies using `warrior.placeOn(arena, x, z, rotY)` or `squad.updateBattle(t, { terrain: arena, ... })` so feet sit strictly on top of the floor (`surfaceY`).
+   - Drive actions with real skeletal clips (`warrior.animate('SwingHeavy', t, ...)` / `'Walk'` / `'Jump'` / `'Hit'` / `'Knockdown'`) and attach weapons directly to `Hand_R` via `warrior.attachWeapon(...)`.
+   - Use `makeSliceableWarrior` for clean bullet-time splits paired with `timeWarp`, `slashArc`, `juiceSplash`, `dustRing`, and `impactShake`.
+   - Prefer large, dynamic scenes (`makeSquad` with 6–12 soldiers per side, low-angle tracking cameras `y ≈ 0.9–1.5`, and speed ramps) rather than static 2-figure shots.
    - Pass `warrior.getHitMesh()` into `rippleOverlay(...)` for red force-ripple impacts on a Fruit Warrior.
    - Custom extra `.glb` models can be placed under `assets/models/` and loaded via `cloneModel('./assets/models/my_prop.glb', ...)`.
-   - At 9:16 the frame is narrow (about 19° wide at fov 34). Keep faces and key props out of the caption band (y about 950 to 1030 of 1280) and away from the frame edges.
+   - At 9:16 the frame is narrow (about 19° wide at fov 34; use fov 38–44 for wide army charges). Keep faces and key props out of the caption band (y about 950 to 1030 of 1280) and away from the frame edges.
 6. **Stills.** From the project: `node render.mjs stills 1.5,6.8,14 stills`. Inspect the generated `stills/*.png` frames using `read_file` for every shot before running a full render.
 7. **Render.** `node render.mjs video silent.mp4 30` (about 0.2 to 0.5 s a frame), then add the voice, level it and scale to 1080x1920:
    ```bash

@@ -3,9 +3,11 @@ import { glowTexture, rng } from './textures.js';
 import {
   MODEL_MANIFEST,
   preloadAssets,
+  surfaceY,
   cloneModel,
   makeFruitWarrior,
   makeHalvedFruit,
+  makeSliceableWarrior,
   makeWeapon,
   makeArena,
   makeTree,
@@ -16,9 +18,11 @@ import {
 export {
   MODEL_MANIFEST,
   preloadAssets,
+  surfaceY,
   cloneModel,
   makeFruitWarrior,
   makeHalvedFruit,
+  makeSliceableWarrior,
   makeWeapon,
   makeArena,
   makeTree,
@@ -76,6 +80,60 @@ export function sparks(count = 60, { speed = 2.5, spread = 1, gravity = -6, life
   };
   pts.update(-1);
   return pts;
+}
+
+// glowing crescent blade slash arc: update(dt since slash)
+export function slashArc(color = 0xfff3b0, radius = 0.78) {
+  const geo = new THREE.RingGeometry(radius * 0.80, radius, 40, 1, -Math.PI * 0.45, Math.PI * 0.9);
+  const mat = new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.visible = false;
+  m.update = (dt, dur = 0.24) => {
+    if (dt < 0 || dt > dur) { m.visible = false; return; }
+    const k = dt / dur;
+    m.visible = true;
+    m.rotation.z = -0.6 + k * 1.9;
+    const s = 0.75 + k * 0.45;
+    m.scale.setScalar(s);
+    mat.opacity = Math.sin(k * Math.PI) * 0.9;
+  };
+  return m;
+}
+
+const JUICE_RGB = {
+  apple: [0.95, 0.22, 0.18],
+  lemon: [0.98, 0.85, 0.18],
+  pear: [0.55, 0.84, 0.24],
+  plum: [0.62, 0.22, 0.72],
+};
+
+// fruit-colored juice droplet burst: update(dt since impact)
+export function juiceSplash(kind = 'apple', count = 80, { seed = 23, speed = 2.8, spread = 1.4, gravity = -7.5, life = 0.75, size = 0.045, dir = new THREE.Vector3(0, 0.6, 0.2) } = {}) {
+  const rgb = JUICE_RGB[kind] || JUICE_RGB.apple;
+  return sparks(count, { speed, spread, gravity, life, color: rgb, size, seed, dir });
+}
+
+// expanding ground shockwave dust ring: update(dt since slam, maxRadius)
+export function dustRing(color = 0xd8c8a8) {
+  const geo = new THREE.RingGeometry(0.68, 1.0, 48);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.visible = false;
+  m.update = (dt, maxR = 2.4, dur = 0.65) => {
+    if (dt < 0 || dt > dur) { m.visible = false; return; }
+    const k = dt / dur;
+    const ease = 1 - Math.pow(1 - k, 3);
+    m.visible = true;
+    m.scale.setScalar(0.25 + ease * maxR);
+    mat.opacity = (1 - k) * 0.55;
+  };
+  return m;
 }
 
 // glowing tracer streak between two points
