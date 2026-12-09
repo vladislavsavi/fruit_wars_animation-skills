@@ -139,7 +139,7 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
 
   // Right-hand anchor for weapons
   const weaponSlot = new THREE.Group();
-  weaponSlot.position.set(-size.x * 0.42, size.y * 0.44, size.z * 0.16);
+  weaponSlot.position.set(-size.x * 0.46, size.y * 0.24, size.z * 0.22);
   body.add(weaponSlot);
 
   // Invisible hit proxy sphere centered on the fruit torso for rippleOverlay & raycasting
@@ -244,6 +244,26 @@ export function makeWorldMap({ withRegions = true, targetWidth = 10 } = {}) {
     // Apply exact transform computed for world_map_base so region tiles align seamlessly
     reg.model.scale.copy(base.model.scale);
     reg.model.position.copy(base.model.position);
+    reg.root.updateMatrixWorld(true);
+    const factionColors = {
+      apple: new THREE.Color('#E25B4D'),
+      lemon: new THREE.Color('#F3D15E'),
+      pear: new THREE.Color('#8CC254'),
+      plum: new THREE.Color('#935DB8'),
+    };
+    reg.model.traverse(c => {
+      if (c.isMesh && c.material) {
+        const b = new THREE.Box3().setFromObject(c);
+        const ctr = b.getCenter(new THREE.Vector3());
+        const key = Math.abs(ctr.x) >= Math.abs(ctr.z)
+          ? (ctr.x < 0 ? 'apple' : 'lemon')
+          : (ctr.z < 0 ? 'pear' : 'plum');
+        const mats = Array.isArray(c.material) ? c.material : [c.material];
+        mats.forEach(m => {
+          if (m && m.color) m.color.lerp(factionColors[key], 0.72);
+        });
+      }
+    });
     g.add(reg.root);
   }
   g.size = base.size;
