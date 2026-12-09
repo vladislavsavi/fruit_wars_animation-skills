@@ -6,7 +6,7 @@ An **Antigravity plugin** (adapted from [artemnovitckii/claude-animation-skills]
 
 | Skill | What it makes | Try it with |
 |---|---|---|
-| `/zach-d-films` | **A 3D cartoon "what if" explainer.** Cartoon people, props and effects built in three.js, slow-motion impacts, a red force ripple and captions timed to your voiceover. Comes with a finished 29 s example to build from. | `Could ancient armour stop an arrow?` |
+| `/zach-d-films` | **A 3D cartoon "what if" explainer.** Uses the built-in **Fruit Wars** 3D GLB library (4 warriors + 12 halved variants, 6 garden weapons, 2 arenas, 4 trees, WorldMap diorama) in three.js with slow-motion impacts, sparks, a red force ripple, and captions timed to your voiceover. | `Could Apple survive the Garden Axe?` |
 | `/stick-figure` | **A stick-figure explainer reel.** A bright cartoon world, stick people with big faces, whip transitions, 1 to 2 word captions, and music and sound effects made in code. Comes with a finished 37 s example. | `Why did pirates wear eye patches?` |
 | `/minimalistic-graphics` | **Black-and-white line art.** Hairline steps rise, one white dot hops up them and gets an orbit at the top, with one quiet line of text. | `Every step feels small until you look back` |
 | `/map-route` | **A 3D map route.** A white city, a route that draws itself while the camera follows, a pin drop, an ETA that counts down and a destination card. | `Home to the gym, 2.8 km` |
@@ -23,7 +23,7 @@ See them moving: **[novitckii.com/resources/animation-skills](https://novitckii.
 |---|---|---|
 | `/low-poly` | **PS1-era low-poly 3D.** Chunky pixels, wobbly vertices, dithering and small yellow captions. The built-in scene: a dog waits on a station platform, a train comes and goes, and he is still there in the snow. | `The dog who waited at the station for 10 years` |
 | `/minecraft` | **A blocky voxel build.** A cottage builds itself block by block on a grassy hill, the chimney slams in and the windows light up. Every texture is drawn in code. | `Build a tiny cottage block by block` |
-| `/zach-3d-films` | **The 3D cartoon explainer.** The same engine as `/zach-d-films`, under the name from the reel. | `Could ancient armour stop an arrow?` |
+| `/zach-3d-films` | **The 3D cartoon explainer.** The same Fruit Wars three.js engine as `/zach-d-films`, under the name from the reel. | `Could Apple survive the Garden Axe?` |
 | `/kurzgesagt` | **Flat-vector space.** Glowing planets with a dark crescent, twinkling stars and bright label tags. The built-in scene stacks every planet, to scale, between Earth and the Moon. | `Do all the planets fit between Earth and the Moon?` |
 | `/dan-koe` | **Black-and-white line art.** One dot grows into a hairline tree that splits in two at every step, and the tips light up. | `One choice, then the next` |
 
@@ -92,7 +92,7 @@ skills/<name>/SKILL.md          Instructions the agent follows: steps, spec, tas
 skills/<name>/build.py          spec.json -> template.html -> HyperFrames -> mp4   (all quick skills)
 skills/<name>/template.html     Animation template (GSAP, or three.js for 3D)
 skills/stick-figure/engine/     Canvas engine, voice + timing tools, make.ps1 / make.sh, pirate template
-skills/zach-d-films/engine/     three.js engine (people, props, effects, renderer) and armour example
+skills/zach-d-films/engine/     three.js engine + Fruit Wars GLB assets (warriors, weapons, arenas, trees, WorldMap)
 kit/anim.py                     Shared builder: fill template, render, snapshots, contact sheet
 kit/words.py                    Word timings for a voiceover (Parakeet, local)
 kit/setup.ps1 / kit/setup.sh    One-time dependency setup
