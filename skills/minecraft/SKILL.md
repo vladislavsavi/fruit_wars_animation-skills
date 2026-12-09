@@ -53,3 +53,6 @@ The cottage is a list of blocks with a drop time each. To build something else (
 - One satisfying build with one payoff, not a whole world.
 - Every texture is drawn in code on a 16x16 canvas with nearest-neighbour filtering. Don't use Mojang's textures, logos or characters.
 - Named after the look of Minecraft; not affiliated with Mojang or Microsoft.
+
+## Fruit Wars lore
+When the user asks for a Fruit Wars border fort, watchtower, or orchard outpost build, read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical faction zones and fortification themes.

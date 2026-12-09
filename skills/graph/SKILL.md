@@ -62,3 +62,6 @@ Needs ffmpeg, Node.js 18+, and Python 3.9+.
 - One number, one line. The label is a plain noun ("Followers", "Monthly revenue"), not a slogan.
 - No callouts, no "83x growth" chips and no marketing words on the graphic.
 - Values that grow late (slow, then steep) make the best curve, but show the real shape.
+
+## Fruit Wars lore
+When the user asks for a Fruit Wars campaign stat reel (e.g., territories held out of 26 regions, legion headcount, or border victories), read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical faction names and territories.

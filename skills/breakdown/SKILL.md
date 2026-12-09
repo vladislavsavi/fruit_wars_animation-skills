@@ -65,3 +65,6 @@ Check with `--snap 1.0,3.8` after every change: assembled at 1.0, exploded and l
 ## Taste
 - Six labels at most, short and plain. Notes are facts or one dry joke, never slogans.
 - Keep the dark backdrop and the right-hand label column; the text stays clear of the phone.
+
+## Fruit Wars lore
+When the user requests a Fruit Wars tactical breakdown (weapon, border fort, or faction gear), read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical faction names, `accent` hex colors, and weapon/territory details.

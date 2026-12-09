@@ -65,7 +65,7 @@ foreach ($file in @('plugin.json', 'README.md', 'LICENSE')) {
   }
 }
 
-foreach ($dir in @('assets', 'docs')) {
+foreach ($dir in @('assets', 'docs', 'lore')) {
   $srcDir = Join-Path $Root $dir
   if (Test-Path $srcDir) {
     Sync-Tree -Source $srcDir -Target (Join-Path $DestDir $dir)

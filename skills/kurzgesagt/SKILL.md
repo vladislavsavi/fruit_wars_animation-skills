@@ -63,3 +63,6 @@ For another topic (sizes of stars, how far the ISS is, a planet's moons), copy `
 - Check every number. Kurzgesagt-style visuals look authoritative, so a wrong fact is worse here than anywhere.
 - One idea per shot, with no paragraphs on screen.
 - Named after the style of Kurzgesagt's videos; not affiliated with them. Don't copy their characters (the birds) or artwork.
+
+## Fruit Wars lore
+When the user asks for a Fruit Wars scale or logistics explainer (comparing the 4 fruit armies or 26 Garden regions), read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical faction doctrines, territories, and scale contrasts.

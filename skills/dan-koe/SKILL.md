@@ -54,3 +54,6 @@ Needs ffmpeg, Node.js 18+, and Python 3.9+.
 - The idea should be about one thing turning into many (choices, habits, compounding), because the picture is one dot becoming a tree.
 - For another motif, copy `template.html` and change the shapes, or use `/minimalistic-graphics` for the steps. Keep the rules: pure black, hairline white strokes, solid white dots, one line of text.
 - Named after the style of Dan Koe's videos; not affiliated with him.
+
+## Fruit Wars lore
+When the user asks for a Fruit Wars strategy/philosophy reel (generals, faction doctrine, or territory compounding), read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical faction themes and story hooks.

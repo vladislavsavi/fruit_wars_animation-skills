@@ -52,3 +52,6 @@ Needs ffmpeg, Node.js 18+, and Python 3.9+.
 - Quiet and plain. Lowercase, no emojis, no bold, no exclamation marks.
 - The idea should be about steady progress (habits, compounding, patience), because the picture is a dot climbing steps.
 - For another motif (a maze, a line that wanders, a circle that fills), copy `template.html` and change the shapes. Keep the rules: pure black, hairline white strokes, one solid white dot, one line of text.
+
+## Fruit Wars lore
+When the user asks for a Fruit Wars tactical escalation or general's strategy reel, read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical faction themes and campaign arcs.

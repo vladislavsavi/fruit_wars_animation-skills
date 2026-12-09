@@ -249,3 +249,69 @@ export function makeWorldMap({ withRegions = true, targetWidth = 10 } = {}) {
   g.size = base.size;
   return g;
 }
+
+export function makeSquad(kind = 'apple', {
+  count = 5,
+  columns = 3,
+  spacing = 1.15,
+  soldierHeight = 1.3,
+  includeGeneral = true,
+  generalHeight = 1.65,
+  weapon = null,
+  generalWeapon = null,
+} = {}) {
+  const root = new THREE.Group();
+  const soldiers = [];
+  const all = [];
+  let general = null;
+
+  if (includeGeneral) {
+    general = makeFruitWarrior(kind, { height: generalHeight });
+    general.root.position.set(0, 0, count > 0 ? spacing * 0.75 : 0);
+    const gw = generalWeapon || weapon;
+    if (gw) {
+      general.attachWeapon(makeWeapon(gw, { length: generalHeight * 0.75 }), [0, 0.1, 0], [0.22, 0, -0.28]);
+    }
+    root.add(general.root);
+    all.push(general);
+  }
+
+  const cols = Math.max(1, columns);
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    const rowCount = Math.min(cols, count - row * cols);
+    const x = (col - (rowCount - 1) / 2) * spacing;
+    const z = -row * spacing - (includeGeneral ? spacing * 0.45 : 0);
+
+    const s = makeFruitWarrior(kind, { height: soldierHeight });
+    s.root.position.set(x, 0, z);
+    if (weapon) {
+      s.attachWeapon(makeWeapon(weapon, { length: soldierHeight * 0.72 }), [0, 0.08, 0], [0.2, 0, -0.25]);
+    }
+    root.add(s.root);
+    soldiers.push(s);
+    all.push(s);
+  }
+
+  function setMarch(t, { speed = 3.0, amp = 0.045, lean = 0.06 } = {}) {
+    if (general) {
+      general.setPose({
+        y: Math.abs(Math.sin(t * speed)) * amp * 1.15,
+        leanX: Math.sin(t * speed) * lean * 0.7,
+        breath: Math.sin(t * 2.8) * 0.02,
+      });
+    }
+    soldiers.forEach((s, i) => {
+      const ph = t * speed + i * 0.35;
+      s.setPose({
+        y: Math.abs(Math.sin(ph)) * amp,
+        leanX: Math.sin(ph) * lean,
+        leanZ: Math.cos(ph * 0.5) * lean * 0.45,
+        breath: Math.sin(t * 3.1 + i) * 0.018,
+      });
+    });
+  }
+
+  return { root, general, soldiers, all, setMarch };
+}

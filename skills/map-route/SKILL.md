@@ -58,3 +58,6 @@ The route shape is fixed: up, right, up, right, ending at the pin. To change it,
 ## Taste
 - Short, real-sounding names. The destination card holds about 26 characters.
 - Keep it calm: one route, one pin, no extra arrows or callouts.
+
+## Fruit Wars lore
+When the user asks for a Fruit Wars march, raid, or supply-convoy route across the Garden, read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` to pull the marching faction's `accent` hex, territory names, and 5 `places` landmarks.

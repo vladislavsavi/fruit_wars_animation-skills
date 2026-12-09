@@ -60,3 +60,6 @@ Copy `template.html` next to the spec, set `"template": "my-scene.html"`, and ch
 ## Taste
 - True, slightly sad or strange stories suit it: animals, history, odd facts.
 - Named after the style of "low poly shorts" videos; not affiliated with any channel.
+
+## Fruit Wars lore
+When the user asks for a Fruit Wars frontline soldier vignette, read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical border zones, faction names, and soldier/general stories.

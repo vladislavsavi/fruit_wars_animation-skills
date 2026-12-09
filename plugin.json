@@ -5,9 +5,9 @@
   "description": "Eleven skills that create 9:16 reel animations without footage: low-poly, Minecraft-style voxel, 3D cartoon explainer, Kurzgesagt-style space, Dan Koe line art, stick-figure explainer, minimal steps, 3D map route, 3D exploded view, and line graph. Rendered locally with HyperFrames, three.js, and Playwright.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Make a minimal line graph from 0 to 100K followers over 9 months",
-    "Create a 3D map route animation from home to the gym, 2.8 km",
-    "Build a low-poly PS1-style animation of a dog waiting at a train station"
+    "Make a /zach-d-films battle explainer: Could an Apple Legion phalanx survive a Lemon Syndicate Garden Axe raid?",
+    "Create a /map-route campaign march from the Apple Orchard to the Open Field, 2.8 km",
+    "Build a /graph showing territories captured by the Plum Shadow Clan across 9 battles"
   ],
   "author": {
     "name": "Artem Novitckii",

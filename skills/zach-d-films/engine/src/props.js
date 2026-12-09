@@ -10,6 +10,7 @@ import {
   makeArena,
   makeTree,
   makeWorldMap,
+  makeSquad,
 } from './assets.js';
 
 export {
@@ -22,6 +23,7 @@ export {
   makeArena,
   makeTree,
   makeWorldMap,
+  makeSquad,
 };
 
 export const shadow = o => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };

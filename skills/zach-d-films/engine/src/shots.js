@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   makeFruitWarrior,
   makeHalvedFruit,
+  makeSquad,
   makeArena,
   makeTree,
   makeWorldMap,
@@ -31,13 +32,13 @@ export const DURATION = 24.0;
 
 // [start, text, end?]
 export const CAPTIONS = [
-  [0.0, 'Across the'], [0.9, 'Fruit Kingdom'],
-  [2.1, 'four warriors'], [3.2, 'battle for'], [4.0, 'the orchard'],
-  [5.3, 'But if'], [6.0, 'Lemon swings'], [7.0, 'the Garden Axe'],
-  [8.4, 'could Apple'], [9.3, 'survive'], [10.1, 'a direct hit'],
-  [11.4, 'Each fighter'], [12.5, 'brings their own'], [13.5, 'garden weapon'],
-  [14.8, 'With enough'], [15.7, 'momentum'], [16.5, 'even tough skin'], [17.6, 'splits in half'],
-  [19.2, 'Four heroes'], [20.4, 'one arena'], [21.6, 'Fruit Wars', 23.6],
+  [0.0, 'Across the'], [0.9, 'Garden'],
+  [2.1, 'four fruit armies'], [3.2, 'fight for'], [4.0, 'the harvest'],
+  [5.3, 'But if'], [6.0, 'Lemon Syndicate'], [7.0, 'raids the Orchard'],
+  [8.4, 'could an Apple'], [9.3, 'general hold'], [10.1, 'the border'],
+  [11.4, 'Each faction'], [12.5, 'commands its own'], [13.5, 'warriors and gear'],
+  [14.8, 'One clean strike'], [15.7, 'in the dust'], [16.5, 'can split'], [17.6, 'a soldier in half'],
+  [19.2, 'Four legions'], [20.4, 'one Garden'], [21.6, 'Fruit Wars', 23.6],
 ];
 
 // [fadeInStart, fullStart, fullEnd, fadeOutEnd] to black
@@ -259,46 +260,45 @@ function shot4({ makeStage }) {
   };
 }
 
-// ============ SHOT 5: Payoff — All 4 Fruit Warriors in the Colosseum ============
+// ============ SHOT 5: Payoff — All 4 Faction Generals & Squads in the Colosseum ============
 function shot5({ makeStage }) {
-  const scene = makeStage({ shadowSize: 8, sunDir: [-5, 10, 6], sun: 2.4 });
+  const scene = makeStage({ shadowSize: 10, sunDir: [-5, 10, 6], sun: 2.4 });
   const arena = makeArena('colosseum', { targetWidth: 24 });
   scene.add(arena);
 
   const roster = [
-    ['apple', -1.65, 0.25, 0.25, stick({ length: 1.0 })],
-    ['lemon', -0.55, -0.15, 0.08, gardenAxe({ length: 1.1 })],
-    ['pear', 0.55, -0.15, -0.08, gardenShears({ length: 0.95 })],
-    ['plum', 1.65, 0.25, -0.25, rake({ length: 1.15 })],
+    ['apple', -3.0, 0.85, 0.35, 'stick', 'garden_axe'],
+    ['lemon', -1.0, -0.35, 0.12, 'glass_bottle', 'garden_axe'],
+    ['pear', 1.0, -0.35, -0.12, 'hoe', 'rake'],
+    ['plum', 3.0, 0.85, -0.35, 'stick', 'garden_shears'],
   ];
-  const heroes = roster.map(([kind, x, z, ry, w]) => {
-    const h = makeFruitWarrior(kind, { height: 1.4 });
-    h.root.position.set(x, 0.15, z);
-    h.root.rotation.y = ry;
-    h.attachWeapon(w, [0, 0.1, 0], [0.2, 0, -0.25]);
-    scene.add(h.root);
-    return h;
+  const squads = roster.map(([kind, x, z, ry, w, gw]) => {
+    const sq = makeSquad(kind, {
+      count: 2, columns: 2, spacing: 0.85,
+      soldierHeight: 1.15, generalHeight: 1.5,
+      weapon: w, generalWeapon: gw,
+    });
+    sq.root.position.set(x, 0.15, z);
+    sq.root.rotation.y = ry;
+    scene.add(sq.root);
+    return sq;
   });
 
-  const c = cam(38);
+  const c = cam(40);
   return {
     scene, camera: c,
     update(t) {
-      heroes.forEach((h, i) => {
-        h.setPose({
-          y: bob(t + i * 0.45, 3.0, 0.045),
-          breath: Math.sin(t * 3.2 + i) * 0.025,
-          leanZ: Math.sin(t * 1.8 + i) * 0.05,
-        });
+      squads.forEach((sq, i) => {
+        sq.setMarch(t + i * 0.4, { speed: 2.8, amp: 0.04, lean: 0.05 });
       });
       const k = easeInOut(range(t, 0, 5.2));
       const s = shake(t, 0.4);
       place(
         c,
-        [lerp(-1.4, 1.4, k) + s[0], lerp(1.55, 1.8, k) + s[1], lerp(6.8, 7.6, k)],
-        [0, 0.95, 0]
+        [lerp(-1.6, 1.6, k) + s[0], lerp(2.2, 2.55, k) + s[1], lerp(8.6, 9.8, k)],
+        [0, 1.0, 0.1]
       );
-      return { dof: { focus: c.position.distanceTo(V(0, 0.95, 0)), aperture: 0.0018, maxblur: 0.005 }, bloom: 0.4 };
+      return { dof: { focus: c.position.distanceTo(V(0, 1.0, 0)), aperture: 0.0016, maxblur: 0.005 }, bloom: 0.4 };
     },
   };
 }

@@ -1,0 +1,76 @@
+{
+  "world": "The Garden",
+  "worldRu": "Огород",
+  "totalRegions": 26,
+  "battlegrounds": {
+    "warTable": ["world_map_base", "world_map_regions"],
+    "contestedField": "open_field",
+    "duelArena": "colosseum"
+  },
+  "factions": [
+    {
+      "id": "apple",
+      "name": "Apple Legion",
+      "nameRu": "Яблочный Легион",
+      "territory": "Apple Orchard",
+      "territoryRu": "Яблоневый сад",
+      "doctrine": "Disciplined heavy infantry, shield-wall phalanx formations, frontline defense",
+      "accent": "#D93829",
+      "characterModel": "apple",
+      "treeModel": "apple_tree",
+      "primaryWeapons": ["garden_axe", "stick"],
+      "generalHeight": 1.65,
+      "soldierHeight": 1.30,
+      "rivals": ["lemon", "plum"],
+      "places": ["West Orchard Gate", "Cider Ridge", "Old Palisade", "Oak Supply Road", "The Cider Brook"]
+    },
+    {
+      "id": "lemon",
+      "name": "Lemon Syndicate",
+      "nameRu": "Лимонный Синдикат",
+      "territory": "Sour Wastes",
+      "territoryRu": "Кислые пустоши",
+      "doctrine": "Fast shock raiders, aggressive flanking charges, relentless blitzkrieg strikes",
+      "accent": "#F2C94C",
+      "characterModel": "lemon",
+      "treeModel": "lemon_tree",
+      "primaryWeapons": ["garden_shears", "glass_bottle", "garden_axe"],
+      "generalHeight": 1.65,
+      "soldierHeight": 1.30,
+      "rivals": ["apple", "pear"],
+      "places": ["Citric Outpost", "Dusty Berm", "Salt Crag", "Sun-Scorched Ford", "Acid Ditch"]
+    },
+    {
+      "id": "pear",
+      "name": "Pear Vanguard",
+      "nameRu": "Грушевый Авангард",
+      "territory": "Fertile Hills",
+      "territoryRu": "Плодородные холмы",
+      "doctrine": "Fortified defense engineers, hillside trenches, patient high-ground control",
+      "accent": "#7CB342",
+      "characterModel": "pear",
+      "treeModel": "pear_tree",
+      "primaryWeapons": ["hoe", "rake"],
+      "generalHeight": 1.65,
+      "soldierHeight": 1.30,
+      "rivals": ["lemon", "plum"],
+      "places": ["North Terrace", "Stone Rampart", "High Watchtower", "Terrace Spur", "Irrigation Canal"]
+    },
+    {
+      "id": "plum",
+      "name": "Plum Shadow Clan",
+      "nameRu": "Сливовый Клан",
+      "territory": "Misty Lowlands",
+      "territoryRu": "Туманные низины",
+      "doctrine": "Guerrilla ambushers, twilight fog infiltrators, asymmetrical sabotage raids",
+      "accent": "#7B3FA0",
+      "characterModel": "plum",
+      "treeModel": "plum_tree",
+      "primaryWeapons": ["garden_shears", "glass_bottle", "stick"],
+      "generalHeight": 1.65,
+      "soldierHeight": 1.30,
+      "rivals": ["apple", "pear"],
+      "places": ["Fog Crossing", "Compost Trench", "Reed Marsh", "Twilight Hollow", "Misty Creek"]
+    }
+  ]
+}

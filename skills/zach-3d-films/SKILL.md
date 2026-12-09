@@ -5,7 +5,7 @@ description: Makes a 3D cartoon "what if" explainer short (9:16) in three.js usi
 
 # /zach-3d-films
 
-This is `/zach-d-films` under another name: the same engine, the same Fruit Wars 3D GLB asset library & worked example, and the same steps.
+This is `/zach-d-films` under another name: the same engine, the same Fruit Wars 3D GLB asset library & worked example, the same `lore/FRUIT_WARS_LORE.md` faction canon, and the same steps.
 
 1. Locate the sibling `zach-d-films` folder next to this skill's directory (`../zach-d-films`) and set `SKILL_DIR` to that folder.
 2. Read `../zach-d-films/SKILL.md` with `read_file` and follow it exactly using that `SKILL_DIR`.

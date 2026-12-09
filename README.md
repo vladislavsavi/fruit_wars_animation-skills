@@ -82,6 +82,17 @@ Open Antigravity in any workspace and ask:
 
 **The two engines** (`/stick-figure`, `/zach-d-films`, also called `/zach-3d-films`) are full explainer reels. The agent copies the example project, drafts the script with you, generates or imports the voiceover, times every caption to it, writes the shots in code, inspects stills, and renders.
 
+## Fruit Wars Lore (4 Factions Fighting for the Garden)
+
+The plugin ships with a canonical lore bible ([lore/FRUIT_WARS_LORE.md](lore/FRUIT_WARS_LORE.md) and [lore/factions.json](lore/factions.json)) so any skill can generate faction war stories, campaign routes, battle stats, or 3D army clashes:
+
+- **Apple Legion (`#D93829`)** — *Apple Orchard*: disciplined heavy infantry phalanxes (`garden_axe`, `stick`).
+- **Lemon Syndicate (`#F2C94C`)** — *Sour Wastes*: fast shock raiders and flankers (`garden_shears`, `glass_bottle`, `garden_axe`).
+- **Pear Vanguard (`#7CB342`)** — *Fertile Hills*: fortified terrace engineers (`hoe`, `rake`).
+- **Plum Shadow Clan (`#7B3FA0`)** — *Misty Lowlands*: guerrilla fog ambushers (`garden_shears`, `glass_bottle`, `stick`).
+
+Contested zones: the central **Open Field** (army clashes), the **Colosseum** (general duels), and the 26-region **Garden War Table** (`world_map_base` + `world_map_regions`).
+
 ## How it's built
 
 ```
@@ -92,7 +103,9 @@ skills/<name>/SKILL.md          Instructions the agent follows: steps, spec, tas
 skills/<name>/build.py          spec.json -> template.html -> HyperFrames -> mp4   (all quick skills)
 skills/<name>/template.html     Animation template (GSAP, or three.js for 3D)
 skills/stick-figure/engine/     Canvas engine, voice + timing tools, make.ps1 / make.sh, pirate template
-skills/zach-d-films/engine/     three.js engine + Fruit Wars GLB assets (warriors, weapons, arenas, trees, WorldMap)
+skills/zach-d-films/engine/     three.js engine + Fruit Wars GLB assets (warriors, squads, weapons, arenas, trees, WorldMap)
+lore/FRUIT_WARS_LORE.md         Canonical 4-faction lore, Garden strategic map, and per-skill story generators
+lore/factions.json              Machine-readable faction territories, accent colors, weapons, and heights
 kit/anim.py                     Shared builder: fill template, render, snapshots, contact sheet
 kit/words.py                    Word timings for a voiceover (Parakeet, local)
 kit/setup.ps1 / kit/setup.sh    One-time dependency setup
