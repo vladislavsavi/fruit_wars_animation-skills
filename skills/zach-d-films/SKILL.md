@@ -1,6 +1,6 @@
 ---
 name: zach-d-films
-description: Makes a 3D cartoon "what if" explainer short (9:16) in the style of Zack D. Films-type videos, entirely in code with three.js. Procedural cartoon people, props and effects, a blue studio sky, slow-motion impacts, a red force-ripple overlay, quick whip cuts and 1 to 3 word captions timed to the voiceover. Use when the user runs /zach-d-films or asks for a 3D cartoon explainer, a "could X stop Y" or "what if" short with characters and props.
+description: Makes a 3D cartoon "what if" explainer short (9:16) in the style of Zack D. Films-type videos, entirely in code with three.js. Procedural cartoon people, props and effects, a blue studio sky, slow-motion impacts, a red force-ripple overlay, quick whip cuts and 1 to 3 word captions timed to the voiceover. Use when the user asks for /zach-d-films, a 3D cartoon explainer, a "could X stop Y" or "what if" short with characters and props.
 ---
 
 # /zach-d-films
@@ -18,27 +18,28 @@ description: Makes a 3D cartoon "what if" explainer short (9:16) in the style of
 A worked example comes with it: `engine/` is a finished 29.5 s short, "Could ancient armour stop a bullet?" (9 shots: a gun shot, a slow-motion bullet flattening on a vest, a sword on chain mail, a mace on plate with a red ripple, an archer, an arrow and a scream, a bullet through two stands). It ships without its voiceover, so you bring a voice. Not affiliated with Zack D. Films; "the style" means the format: a question, a misconception, a "But" twist, building examples and a payoff.
 
 ## First use
-This skill's folder is the "Base directory" Claude Code shows when it loads it.
-```bash
-SKILL_DIR="<base directory of this skill>"
-KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
-[ -d "$KIT/node_modules/playwright" ] || bash "$KIT/setup.sh"
-[ -x "$KIT/.venv/bin/python" ] && [ -d "$KIT/models" ] || bash "$KIT/setup.sh" --voice   # word timings + free voice, ~1 GB once
-PY="$KIT/.venv/bin/python"
-```
-Needs ffmpeg, Node and Python 3.9+. It renders with WebGL in headless Chrome: about 0.2 to 0.5 s a frame on a Mac, a few minutes for a short. On a machine without a usable GPU, set `GL=swiftshader` (much slower).
+Resolve `SKILL_DIR` to the directory containing this `SKILL.md` file, and `KIT` to `<SKILL_DIR>/../../kit`.
 
-### On Windows
-`python3` is often the Microsoft Store stub and the venv lives in `Scripts\`, so use this instead (PowerShell):
+**Windows (PowerShell):**
+`python3` is often the Microsoft Store stub and the venv lives in `Scripts\`, so use this instead:
 ```powershell
 $KIT = (Resolve-Path "$SKILL_DIR\..\..\kit").Path
 if (-not (Test-Path "$KIT\node_modules\playwright")) { powershell -ExecutionPolicy Bypass -File "$KIT\setup.ps1" }
 if (-not (Test-Path "$KIT\.venv\Scripts\python.exe") -or -not (Test-Path "$KIT\models")) { powershell -ExecutionPolicy Bypass -File "$KIT\setup.ps1" -Voice }
 $PY = "$KIT\.venv\Scripts\python.exe"
 ```
-In the steps below: use `python` (or `py`) where it says `python3`; for step 2 use
+In the steps below on Windows: use `python` (or `py -3`) where it says `python3`; for step 2 use
 `Copy-Item -Recurse "$SKILL_DIR\engine" <project>; New-Item -ItemType Junction -Path <project>\node_modules -Target "$KIT\node_modules"`
 (a junction needs no admin rights, unlike `ln -s`). Everything else (`node render.mjs`, `ffmpeg`) runs unchanged.
+
+**macOS / Linux (bash):**
+```bash
+KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
+[ -d "$KIT/node_modules/playwright" ] || bash "$KIT/setup.sh"
+[ -x "$KIT/.venv/bin/python" ] && [ -d "$KIT/models" ] || bash "$KIT/setup.sh" --voice   # word timings + free voice, ~1 GB once
+PY="$KIT/.venv/bin/python"
+```
+Needs ffmpeg, Node.js 18+, and Python 3.10–3.13 (for Kokoro voice + Parakeet alignment). It renders with WebGL in headless Chrome: about 0.2 to 0.5 s a frame on a Mac, a few minutes for a short. On a machine without a usable GPU, set `GL=swiftshader` (much slower).
 
 ## The engine
 | File | What |
@@ -65,7 +66,7 @@ In the steps below: use `python` (or `py`) where it says `python3`; for step 2 u
    - New props go in `props.js` as small functions that return a `THREE.Group`. `sparks` are glowing points, so splinters or dust need their own meshes.
    - At 9:16 the frame is narrow (about 19° wide at fov 34). To keep a projectile in frame, ride behind it.
    - Keep faces and key props out of the caption band (y about 950 to 1030 of 1280) and away from the frame edges.
-6. **Stills.** From the project: `node render.mjs stills 1.5,6.8,14 stills`. Look at every shot before a full render.
+6. **Stills.** From the project: `node render.mjs stills 1.5,6.8,14 stills`. Inspect the generated `stills/*.png` frames using `read_file` for every shot before running a full render.
 7. **Render.** `node render.mjs video silent.mp4 30` (about 0.2 to 0.5 s a frame), then add the voice, level it and scale to 1080x1920:
    ```bash
    ffmpeg -i silent.mp4 -i audio/vo.wav -map 0:v -map 1:a -vf scale=1080:1920:flags=lanczos -c:v libx264 -crf 17 -pix_fmt yuv420p -af "apad,loudnorm=I=-14:TP=-1.5" -c:a aac -b:a 192k -shortest <name>.mp4

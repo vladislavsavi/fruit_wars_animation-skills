@@ -1,6 +1,6 @@
 ---
 name: breakdown
-description: Makes a 3D exploded-view animation for a reel. A phone floats on a dark studio backdrop, comes apart layer by layer (glass, screen, frame, board and battery, back), and each part gets a thin leader line and a label. Use when the user runs /breakdown or asks for an exploded view, a "what's inside" teardown or a labelled 3D breakdown of a device.
+description: Makes a 3D exploded-view animation for a reel. A phone floats on a dark studio backdrop, comes apart layer by layer (glass, screen, frame, board and battery, back), and each part gets a thin leader line and a label. Use when the user asks for /breakdown, an exploded view, a "what's inside" teardown or a labelled 3D breakdown of a device.
 ---
 
 # /breakdown
@@ -18,19 +18,26 @@ description: Makes a 3D exploded-view animation for a reel. A phone floats on a 
 ```
 
 ## First use
-This skill's folder is the "Base directory" Claude Code shows when it loads it.
+Resolve `SKILL_DIR` to the directory containing this `SKILL.md` file, and `KIT` to `<SKILL_DIR>/../../kit`.
+
+**Windows (PowerShell):**
+```powershell
+$KIT = (Resolve-Path "$SKILL_DIR\..\..\kit").Path
+if (-not (Test-Path "$KIT\node_modules\three\build\three.module.js")) { powershell -ExecutionPolicy Bypass -File "$KIT\setup.ps1" }
+```
+
+**macOS / Linux (bash):**
 ```bash
-SKILL_DIR="<base directory of this skill>"
 KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
 [ -s "$KIT/node_modules/three/build/three.module.js" ] || bash "$KIT/setup.sh"
 ```
-Needs ffmpeg and Node. It renders with WebGL in headless Chrome.
+Needs ffmpeg, Node.js 18+, and Python 3.9+. It renders with WebGL in headless Chrome.
 
 ## Steps
 1. **Labels.** Ask what the breakdown is for. The model is a phone, so the labels are the user's take on its six layers, top first: the cover glass, the display, the frame, the logic board, the battery and the back. Labels can be literal ("Battery / 3,582 mAh") or a joke ("Battery / never enough").
 2. **Spec.** Write `<name>.breakdown.json` (below).
-3. **Build.** Run `python3 "$SKILL_DIR/build.py" <spec.json>`. A 3D render takes about 1.5 minutes, most of it HyperFrames waiting on WebGL (a `sub_timeline_readiness_timeout` warning is normal). Run with `--snap 3.8` first to check the labels.
-4. **Check** the sheet: every label sits right of the phone and inside the red frame, and the numbers run 01 to 06 from top to bottom.
+3. **Build.** Run `python "$SKILL_DIR\build.py" <spec.json>` on Windows (or `python3 "$SKILL_DIR/build.py" <spec.json>` on macOS/Linux). A 3D render takes about 1.5 minutes, most of it HyperFrames waiting on WebGL (a `sub_timeline_readiness_timeout` warning is normal). Run with `--snap 3.8` first to check the labels.
+4. **Check** the generated `<name>.breakdown.sheet.jpg` (or `.snaps/frame-*.png`) using `read_file`: every label sits right of the phone and inside the red frame, and the numbers run 01 to 06 from top to bottom.
 5. **Hand over** the mp4 path.
 
 ## Spec

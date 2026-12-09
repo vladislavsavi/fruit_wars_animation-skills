@@ -1,6 +1,6 @@
 ---
 name: kurzgesagt
-description: Makes a Kurzgesagt style flat-vector space explainer shot for a reel. Deep navy-purple space with twinkling stars, flat planets lit from one side with a dark crescent and a soft glow, bright rounded label tags and a white caption low in the frame. The built-in scene stacks all seven planets, to scale, between Earth and the Moon at its farthest. Use when the user runs /kurzgesagt or asks for a Kurzgesagt-style animation, a flat vector space or science explainer shot, or a planets-to-scale visual.
+description: Makes a Kurzgesagt style flat-vector space explainer shot for a reel. Deep navy-purple space with twinkling stars, flat planets lit from one side with a dark crescent and a soft glow, bright rounded label tags and a white caption low in the frame. The built-in scene stacks all seven planets, to scale, between Earth and the Moon at its farthest. Use when the user asks for /kurzgesagt, a Kurzgesagt-style animation, a flat vector space or science explainer shot, or a planets-to-scale visual.
 ---
 
 # /kurzgesagt
@@ -19,19 +19,26 @@ description: Makes a Kurzgesagt style flat-vector space explainer shot for a ree
 ```
 
 ## First use
-This skill's folder is the "Base directory" Claude Code shows when it loads it.
+Resolve `SKILL_DIR` to the directory containing this `SKILL.md` file, and `KIT` to `<SKILL_DIR>/../../kit`.
+
+**Windows (PowerShell):**
+```powershell
+$KIT = (Resolve-Path "$SKILL_DIR\..\..\kit").Path
+if (-not (Test-Path "$KIT\vendor\gsap.min.js")) { powershell -ExecutionPolicy Bypass -File "$KIT\setup.ps1" }
+```
+
+**macOS / Linux (bash):**
 ```bash
-SKILL_DIR="<base directory of this skill>"
 KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
 [ -s "$KIT/vendor/gsap.min.js" ] || bash "$KIT/setup.sh"
 ```
-Needs ffmpeg and Node.
+Needs ffmpeg, Node.js 18+, and Python 3.9+.
 
 ## Steps
 1. **Words.** Up to three short captions: a question in two parts and the answer, which shows when the last planet lands. Keep the facts true (see below).
 2. **Spec.** Write `<name>.kurz.json` (below).
-3. **Build.** Run `python3 "$SKILL_DIR/build.py" <spec.json>`. It takes about 10 seconds. Add `--snap 2.7` for a quick PNG.
-4. **Check** the sheet: the captions sit on one line and the tag doesn't cover a planet.
+3. **Build.** Run `python "$SKILL_DIR\build.py" <spec.json>` on Windows (or `python3 "$SKILL_DIR/build.py" <spec.json>` on macOS/Linux). It takes about 10 seconds. Add `--snap 2.7` for a quick PNG.
+4. **Check** the generated `<name>.kurz.sheet.jpg` (or `.snaps/frame-*.png`) using `read_file`: the captions sit on one line and the tag doesn't cover a planet.
 5. **Hand over** the mp4 path.
 
 ## Spec

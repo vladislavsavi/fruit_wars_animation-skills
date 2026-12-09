@@ -1,6 +1,6 @@
 ---
 name: map-route
-description: Makes a 3D map animation for a reel. A clean white city with parks and a river, a coloured route that draws itself from start to destination while the camera follows, a red pin that drops with a bounce, an ETA card that counts down and a destination card. Use when the user runs /map-route or asks for an animated route, a "from A to B" map, a journey or a commute animation.
+description: Makes a 3D map animation for a reel. A clean white city with parks and a river, a coloured route that draws itself from start to destination while the camera follows, a red pin that drops with a bounce, an ETA card that counts down and a destination card. Use when the user asks for /map-route, an animated route, a "from A to B" map, a journey or a commute animation.
 ---
 
 # /map-route
@@ -16,19 +16,26 @@ description: Makes a 3D map animation for a reel. A clean white city with parks 
 ```
 
 ## First use
-This skill's folder is the "Base directory" Claude Code shows when it loads it.
+Resolve `SKILL_DIR` to the directory containing this `SKILL.md` file, and `KIT` to `<SKILL_DIR>/../../kit`.
+
+**Windows (PowerShell):**
+```powershell
+$KIT = (Resolve-Path "$SKILL_DIR\..\..\kit").Path
+if (-not (Test-Path "$KIT\node_modules\three\build\three.module.js")) { powershell -ExecutionPolicy Bypass -File "$KIT\setup.ps1" }
+```
+
+**macOS / Linux (bash):**
 ```bash
-SKILL_DIR="<base directory of this skill>"
 KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
 [ -s "$KIT/node_modules/three/build/three.module.js" ] || bash "$KIT/setup.sh"
 ```
-Needs ffmpeg and Node. It renders with WebGL in headless Chrome.
+Needs ffmpeg, Node.js 18+, and Python 3.9+. It renders with WebGL in headless Chrome.
 
 ## Steps
 1. **Trip.** Get the destination name, the minutes and the distance from the user ("home to the gym, 2.8 km, 9 min"). If they only give one of minutes or distance, estimate the other (walking about 12 min per km, cycling about 4, driving in town about 2) and say so.
 2. **Spec.** Write `<name>.map.json` (below).
-3. **Build.** Run `python3 "$SKILL_DIR/build.py" <spec.json>`. A 3D render takes about 1.5 minutes, most of it HyperFrames waiting on WebGL (a `sub_timeline_readiness_timeout` warning is normal). Add `--snap 3.8` to check the last frame first.
-4. **Check** the sheet: the destination card is fully on screen and the street labels don't sit on the ETA card.
+3. **Build.** Run `python "$SKILL_DIR\build.py" <spec.json>` on Windows (or `python3 "$SKILL_DIR/build.py" <spec.json>` on macOS/Linux). A 3D render takes about 1.5 minutes, most of it HyperFrames waiting on WebGL (a `sub_timeline_readiness_timeout` warning is normal). Add `--snap 3.8` to check the last frame first.
+4. **Check** the generated `<name>.map.sheet.jpg` (or `.snaps/frame-*.png`) using `read_file`: the destination card is fully on screen and the street labels don't sit on the ETA card.
 5. **Hand over** the mp4 path.
 
 ## Spec

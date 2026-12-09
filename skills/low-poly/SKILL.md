@@ -1,6 +1,6 @@
 ---
 name: low-poly
-description: Makes a PS1/N64-era low-poly 3D animation for a reel, in the style of "low poly shorts". Chunky low-resolution pixels, wobbly vertices, dithering, flat warm lighting and small yellow captions with a thin black outline. The built-in scene is a train platform: a dog sits and waits, a train brakes in and pulls away, and he is still there in the snow. Use when the user runs /low-poly or asks for a low-poly, PS1-style, retro 3D or "low poly shorts" animation.
+description: Makes a PS1/N64-era low-poly 3D animation for a reel, in the style of "low poly shorts". Chunky low-resolution pixels, wobbly vertices, dithering, flat warm lighting and small yellow captions with a thin black outline. The built-in scene is a train platform: a dog sits and waits, a train brakes in and pulls away, and he is still there in the snow. Use when the user asks for /low-poly, a low-poly, PS1-style, retro 3D or "low poly shorts" animation.
 ---
 
 # /low-poly
@@ -17,19 +17,26 @@ description: Makes a PS1/N64-era low-poly 3D animation for a reel, in the style 
 ```
 
 ## First use
-This skill's folder is the "Base directory" Claude Code shows when it loads it.
+Resolve `SKILL_DIR` to the directory containing this `SKILL.md` file, and `KIT` to `<SKILL_DIR>/../../kit`.
+
+**Windows (PowerShell):**
+```powershell
+$KIT = (Resolve-Path "$SKILL_DIR\..\..\kit").Path
+if (-not (Test-Path "$KIT\vendor\gsap.min.js") -or -not (Test-Path "$KIT\node_modules\three\build\three.module.js")) { powershell -ExecutionPolicy Bypass -File "$KIT\setup.ps1" }
+```
+
+**macOS / Linux (bash):**
 ```bash
-SKILL_DIR="<base directory of this skill>"
 KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
 [ -s "$KIT/vendor/gsap.min.js" ] && [ -d "$KIT/node_modules/three" ] || bash "$KIT/setup.sh"
 ```
-Needs ffmpeg and Node.
+Needs ffmpeg, Node.js 18+, and Python 3.9+.
 
 ## Steps
 1. **Words.** Two captions: the setup while the dog waits, and the turn when the train has gone ("he waited every day" / "for almost 10 years"). Lowercase, no full stops, like the channel's captions. Check the facts of the story.
 2. **Spec.** Write `<name>.lowpoly.json` (below).
-3. **Build.** Run `python3 "$SKILL_DIR/build.py" <spec.json>`. It takes about 1.5 minutes (WebGL in headless Chrome). Add `--snap 3.0` for a quick PNG.
-4. **Check** the sheet: the dog and the captions sit inside the red frame.
+3. **Build.** Run `python "$SKILL_DIR\build.py" <spec.json>` on Windows (or `python3 "$SKILL_DIR/build.py" <spec.json>` on macOS/Linux). It takes about 1.5 minutes (WebGL in headless Chrome). Add `--snap 3.0` for a quick PNG.
+4. **Check** the generated `<name>.lowpoly.sheet.jpg` (or `.snaps/frame-*.png`) using `read_file`: the dog and the captions sit inside the red frame.
 5. **Hand over** the mp4 path.
 
 ## Spec

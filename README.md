@@ -1,6 +1,6 @@
-# Claude animation skills
+# Animation Skills for Antigravity
 
-Skills for Claude Code that make animations for reels, with no footage needed. You type `/map-route home to the gym, 2.8 km` and Claude writes the spec, renders the animation on your own computer and checks it against Instagram's safe area.
+An **Antigravity plugin** (adapted from [artemnovitckii/claude-animation-skills](https://github.com/artemnovitckii/claude-animation-skills)) containing eleven skills that make 9:16 animations for reels, with no footage needed. Ask for `/map-route home to the gym, 2.8 km` (or describe the animation naturally) and the agent writes the spec, renders the animation on your own computer, and inspects the contact sheet against Instagram's safe area.
 
 ![The six skills, one frame each](docs/skills.jpg)
 
@@ -15,7 +15,7 @@ Skills for Claude Code that make animations for reels, with no footage needed. Y
 
 See them moving: **[novitckii.com/resources/animation-skills](https://novitckii.com/resources/animation-skills/)**
 
-### 5 animation styles (new)
+### 5 animation styles
 
 ![The five styles, one frame each: low-poly, minecraft, zach-3d-films, kurzgesagt, dan-koe](docs/five-styles.jpg)
 
@@ -29,40 +29,41 @@ See them moving: **[novitckii.com/resources/animation-skills](https://novitckii.
 
 See them moving: **[novitckii.com/resources/animation-styles](https://novitckii.com/resources/animation-styles/)**
 
-## Install
+## Install & Local Development
 
-You need macOS or Linux with **ffmpeg**, **Node.js 18+** and **Python 3.9+**.
+You need **ffmpeg**, **Node.js 18+**, and **Python 3.9+** (Python **3.10–3.13** is required for the local Kokoro voice and Parakeet word-timing models).
 
-On **Windows**, `/zach-d-films` has its own PowerShell setup (`kit\setup.ps1`, see the "On Windows" section of its `SKILL.md`), and the quick skills have been run from Git Bash. The rest is only tested on macOS and Linux.
+### Windows (PowerShell)
+
+1. Install prerequisites if missing:
+   ```powershell
+   winget install --id Gyan.FFmpeg -e
+   winget install --id Python.Python.3.12 -e
+   winget install --id OpenJS.NodeJS.LTS -e
+   ```
+2. Sync this project into `~/.gemini/config/plugins/animation-skills` and install rendering dependencies (`three.js`, Playwright, GSAP, HyperFrames):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
+   ```
+   Add `-Voice` to also create `kit\.venv` and download the offline Kokoro TTS + Parakeet alignment models (~1 GB, once):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Voice
+   ```
+   After editing files in your local project folder, run `.\install.ps1 -SkipSetup` to sync your changes into Antigravity without touching already-installed `kit\` dependencies (`node_modules`, `.venv`, `models`, `vendor`).
+
+### macOS / Linux
 
 ```bash
 brew install ffmpeg node        # if you don't have them
-git clone https://github.com/artemnovitckii/claude-animation-skills.git ~/claude-animation-skills
-cd ~/claude-animation-skills && ./install.sh
+./install.sh                    # links plugin to ~/.gemini/config/plugins/animation-skills + runs kit/setup.sh
+./install.sh --voice            # also installs Kokoro + Parakeet (~1 GB of models, once)
 ```
 
-`install.sh` links every skill into `~/.claude/skills/` (so they show up as `/graph`, `/map-route` and so on) and runs the one-time setup. The setup installs three.js and Playwright into `kit/node_modules`, fetches GSAP and warms up HyperFrames.
-
-`/stick-figure` and `/zach-d-films` also need a free voice and word timings. They run on your computer, with no API key, and need about 1 GB of models, downloaded once. The voice needs Python 3.10 to 3.13 (macOS's own `python3` is 3.9, so `brew install python@3.12` if you have nothing newer; the setup finds it):
-
-```bash
-./install.sh --voice
-```
-
-If IPv6 stalls on your network, the setup notices and downloads over IPv4 instead. `ANIM_IPV4=1 ./install.sh` forces it.
-
-To update later, run `git pull && ./install.sh`.
-
-**It's also packaged as a Claude Code plugin.** Run these inside Claude Code:
-```
-/plugin marketplace add artemnovitckii/claude-animation-skills
-/plugin install animation-skills@claude-animation-skills
-```
-Plugin skills are namespaced (`/animation-skills:graph`). The git clone above is the route tested end to end.
+If IPv6 stalls on your network on macOS/Linux, `ANIM_IPV4=1 ./install.sh` forces IPv4 downloads. On macOS/Linux, `~/.gemini/config/plugins/animation-skills` is symlinked directly to the project folder so edits take effect live.
 
 ## Use
 
-Open Claude Code anywhere and ask:
+Open Antigravity in any workspace and ask:
 
 ```
 /graph 0 to 100K followers in 9 months: 1.2K, 2.1K, 3.4K, 5K, 9K, 24K, 51K, 78K, 100K
@@ -77,24 +78,27 @@ Open Claude Code anywhere and ask:
 /dan-koe one choice, then the next
 ```
 
-**The quick ones** (`/graph`, `/minimalistic-graphics`, `/map-route`, `/breakdown`, `/dan-koe`, `/kurzgesagt`, `/low-poly`, `/minecraft`) work from a small JSON spec. Claude writes `name.graph.json`, runs the skill's `build.py`, and you get `name.graph.mp4` (1080x1920, 30 fps) plus `name.graph.sheet.jpg`, a contact sheet with Instagram's safe area marked. The 2D ones render in about 10 seconds, the 3D ones in about 1.5 minutes.
+**The quick ones** (`/graph`, `/minimalistic-graphics`, `/map-route`, `/breakdown`, `/dan-koe`, `/kurzgesagt`, `/low-poly`, `/minecraft`) work from a small JSON spec. The agent writes `name.<skill>.json`, runs the skill's `build.py`, and you get `name.<skill>.mp4` (1080x1920, 30 fps) plus `name.<skill>.sheet.jpg`, a contact sheet with Instagram's safe area marked. The 2D ones render in about 10 seconds, the 3D ones in about 1.5 minutes.
 
-**The two engines** (`/stick-figure`, `/zach-d-films`, also called `/zach-3d-films`) are full explainer reels. Claude copies the example project, writes the script with you, makes or takes the voiceover, times every caption to it, writes the shots in code, checks stills, and renders. Plan on a working session, not one command.
+**The two engines** (`/stick-figure`, `/zach-d-films`, also called `/zach-3d-films`) are full explainer reels. The agent copies the example project, drafts the script with you, generates or imports the voiceover, times every caption to it, writes the shots in code, inspects stills, and renders.
 
 ## How it's built
 
 ```
-skills/<name>/SKILL.md          what Claude follows: steps, the spec, taste rules
-skills/<name>/build.py          spec.json -> template.html -> HyperFrames -> mp4   (all the quick skills)
-skills/<name>/template.html     the animation (GSAP, or three.js for the 3D ones)
-skills/stick-figure/engine/     canvas engine, voice + timing tools, make.sh, and the pirate reel as the template
-skills/zach-d-films/engine/     three.js engine (people, props, effects, renderer) and the armour short as the example
-kit/anim.py                     shared: fill a template, render, snapshots, contact sheet
-kit/words.py                    word timings for a voiceover (Parakeet, on your computer)
-kit/setup.sh                    one-time setup
+plugin.json                     Antigravity plugin manifest
+assets/logo.svg                 Plugin icon
+install.ps1 / install.sh        Links this folder into ~/.gemini/config/plugins/animation-skills & runs kit setup
+skills/<name>/SKILL.md          Instructions the agent follows: steps, spec, taste rules
+skills/<name>/build.py          spec.json -> template.html -> HyperFrames -> mp4   (all quick skills)
+skills/<name>/template.html     Animation template (GSAP, or three.js for 3D)
+skills/stick-figure/engine/     Canvas engine, voice + timing tools, make.ps1 / make.sh, pirate template
+skills/zach-d-films/engine/     three.js engine (people, props, effects, renderer) and armour example
+kit/anim.py                     Shared builder: fill template, render, snapshots, contact sheet
+kit/words.py                    Word timings for a voiceover (Parakeet, local)
+kit/setup.ps1 / kit/setup.sh    One-time dependency setup
 ```
 
-To add a quick skill, copy a folder like `skills/graph`, change `template.html` (read the spec from `const SPEC = __SPEC__`) and its `DEFAULTS` in `build.py`, then run `./install.sh` again.
+To add a quick skill, copy a folder like `skills/graph`, update `SKILL.md` (`name` must match the folder name), `template.html` (read the spec from `const SPEC = __SPEC__`), and `DEFAULTS` in `build.py`.
 
 ## Community add-ons
 
@@ -102,10 +106,9 @@ To add a quick skill, copy a folder like `skills/graph`, change `template.html` 
 
 ## Credits
 
+- Original skills and engines by [Artem Novitckii](https://novitckii.com) ([claude-animation-skills](https://github.com/artemnovitckii/claude-animation-skills)). MIT licensed.
 - [HyperFrames](https://github.com/heygen-com/hyperframes) by HeyGen renders the quick skills.
 - [three.js](https://threejs.org) draws the 3D, [GSAP](https://gsap.com) drives the 2D animation and [Playwright](https://playwright.dev) runs the engines' headless Chrome. They are installed at setup, not included here.
 - The free voice is [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) and the word timings come from NVIDIA's Parakeet through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). The models are downloaded at setup, not included here.
 - The fonts are Inter, Inter Tight, Poppins, JetBrains Mono, Montserrat and Lora, all under the SIL Open Font License 1.1 (see the `OFL-*.txt` files in `kit/fonts`).
 - `/zach-d-films` is named after the style of short it makes. It isn't affiliated with Zack D. Films.
-
-Made by [Artem Novitckii](https://novitckii.com). MIT licensed.

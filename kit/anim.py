@@ -46,7 +46,8 @@ def check_setup(three):
     if three and not (KIT / 'node_modules' / 'three' / 'build' / 'three.module.js').exists():
         missing.append('three.js')
     if missing:
-        sys.exit(f'{" and ".join(missing)} not found: run  bash "{KIT}/setup.sh"  once, then build again')
+        setup_cmd = f'powershell -ExecutionPolicy Bypass -File "{KIT / "setup.ps1"}"' if os.name == 'nt' else f'bash "{KIT / "setup.sh"}"'
+        sys.exit(f'{" and ".join(missing)} not found: run  {setup_cmd}  once, then build again')
 
 
 def load_spec(path, defaults):

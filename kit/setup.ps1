@@ -16,13 +16,18 @@ if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw 'Node.js 18+ is missing: winget install OpenJS.NodeJS.LTS' }
 
 # Real Python (skip the Microsoft Store python3 stub)
-$pyExe = $null; $pyArgs = @()
+$pyExe = $null; $pyArgs = @(); $pyMinor = $null
 $ErrorActionPreference = 'Continue'
-foreach ($c in @(@('py', '-3'), @('python'))) {
+$candidates = @(
+  @('py', '-3.12'), @('py', '-3.11'), @('py', '-3.13'), @('py', '-3.10'), @('py', '-3'), @('python')
+)
+foreach ($c in $candidates) {
   if (Get-Command $c[0] -ErrorAction SilentlyContinue) {
     $rest = @($c | Select-Object -Skip 1)
     $v = (& $c[0] @rest '-c' 'import sys;print(sys.version_info[1])' 2>$null | Out-String).Trim()
-    if ($v -match '^\d+$' -and [int]$v -ge 9) { $pyExe = $c[0]; $pyArgs = $rest; break }
+    if ($LASTEXITCODE -eq 0 -and $v -match '^\d+$' -and [int]$v -ge 9) {
+      $pyExe = $c[0]; $pyArgs = $rest; $pyMinor = [int]$v; break
+    }
   }
 }
 # PowerShell 5.1 turns any stderr warning from npm/pip/curl into an error, so don't stop on those
@@ -50,7 +55,20 @@ try {
 
 if ($Voice) {
   $VPY = "$KIT\.venv\Scripts\python.exe"
-  if (-not (Test-Path $VPY)) { Say 'making kit\.venv'; & $pyExe @pyArgs -m venv "$KIT\.venv" }
+  if (Test-Path $VPY) {
+    $venvMinor = (& $VPY '-c' 'import sys;print(sys.version_info[1])' 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $venvMinor -notmatch '^\d+$' -or [int]$venvMinor -lt 10 -or [int]$venvMinor -gt 13) {
+      Say "kit\.venv uses Python 3.$venvMinor (voice needs 3.10-3.13): recreating it"
+      Remove-Item -Recurse -Force "$KIT\.venv"
+    }
+  }
+  if (-not (Test-Path $VPY)) {
+    if ($pyMinor -lt 10 -or $pyMinor -gt 13) {
+      throw "Voice models (kokoro-onnx) require Python 3.10 to 3.13, found 3.$pyMinor. Install Python 3.12: winget install Python.Python.3.12"
+    }
+    Say "making kit\.venv with Python 3.$pyMinor"
+    & $pyExe @pyArgs -m venv "$KIT\.venv"
+  }
   & $VPY -m pip install -q --upgrade pip
   & $VPY -m pip install -q numpy scipy soundfile kokoro-onnx sherpa-onnx
   $M = "$KIT\models"; New-Item -ItemType Directory -Force $M | Out-Null

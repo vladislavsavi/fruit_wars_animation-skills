@@ -1,6 +1,6 @@
 ---
 name: graph
-description: Makes a minimal line-graph animation for a reel. A smooth black line draws itself on white (or white on black) while one big number counts up with the tip, then lands on the final value. Use when the user runs /graph or asks for a growth chart, a "0 to 100K" number animation or an animated stat.
+description: Makes a minimal line-graph animation for a reel. A smooth black line draws itself on white (or white on black) while one big number counts up with the tip, then lands on the final value. Use when the user asks for /graph, a growth chart, a "0 to 100K" number animation or an animated stat.
 ---
 
 # /graph
@@ -18,19 +18,26 @@ description: Makes a minimal line-graph animation for a reel. A smooth black lin
 ```
 
 ## First use
-This skill's folder is the "Base directory" Claude Code shows when it loads it.
+Resolve `SKILL_DIR` to the directory containing this `SKILL.md` file, and `KIT` to `<SKILL_DIR>/../../kit`.
+
+**Windows (PowerShell):**
+```powershell
+$KIT = (Resolve-Path "$SKILL_DIR\..\..\kit").Path
+if (-not (Test-Path "$KIT\vendor\gsap.min.js")) { powershell -ExecutionPolicy Bypass -File "$KIT\setup.ps1" }
+```
+
+**macOS / Linux (bash):**
 ```bash
-SKILL_DIR="<base directory of this skill>"
 KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
 [ -s "$KIT/vendor/gsap.min.js" ] || bash "$KIT/setup.sh"
 ```
-Needs ffmpeg and Node.
+Needs ffmpeg, Node.js 18+, and Python 3.9+.
 
 ## Steps
 1. **Numbers.** Get the real numbers from the user (or their screenshot). One value per point, oldest first. Never invent data; if they only give a start and an end, ask for the points in between or say the curve is illustrative.
 2. **Spec.** Write `<name>.graph.json` (below) in the user's folder.
-3. **Build.** Run `python3 "$SKILL_DIR/build.py" <spec.json>`. It takes about 10 seconds. Add `--snap 3.5` for a quick PNG instead of a video.
-4. **Check** `<name>.graph.sheet.jpg`: the number fits on one line and the last frame shows the final value.
+3. **Build.** Run `python "$SKILL_DIR\build.py" <spec.json>` on Windows (or `python3 "$SKILL_DIR/build.py" <spec.json>` on macOS/Linux). It takes about 10 seconds. Add `--snap 3.5` for a quick PNG instead of a video.
+4. **Check** `<name>.graph.sheet.jpg` (or `.snaps/frame-*.png`) using `read_file`: the number fits on one line and the last frame shows the final value.
 5. **Hand over** the mp4 path.
 
 ## Spec

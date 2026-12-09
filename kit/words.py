@@ -26,7 +26,8 @@ def recognizer():
     import sherpa_onnx
     d = glob.glob(os.path.join(KIT, 'models', 'sherpa-onnx-nemo-parakeet*'))
     if not d:
-        sys.exit(f'the word-timing model is missing: run  bash "{KIT}/setup.sh" --voice')
+        setup_cmd = f'powershell -ExecutionPolicy Bypass -File "{os.path.join(KIT, "setup.ps1")}" -Voice' if os.name == 'nt' else f'bash "{KIT}/setup.sh" --voice'
+        sys.exit(f'the word-timing model is missing: run  {setup_cmd}')
     d = d[0]
     return sherpa_onnx.OfflineRecognizer.from_transducer(
         encoder=f'{d}/encoder.int8.onnx', decoder=f'{d}/decoder.int8.onnx', joiner=f'{d}/joiner.int8.onnx',
@@ -94,11 +95,12 @@ def main():
     path = sys.argv[1]
     script = None
     if len(sys.argv) > 2:
-        raw = open(sys.argv[2]).read()
+        with open(sys.argv[2], encoding='utf-8') as f:
+            raw = f.read()
         script = ' '.join(json.loads(raw)) if sys.argv[2].endswith('.json') else raw
     ws = timings(path, script)
     out = os.path.splitext(path)[0] + '.words.json'
-    with open(out, 'w') as f:
+    with open(out, 'w', encoding='utf-8') as f:
         json.dump(ws, f, indent=0)
     line = []
     for w in ws:

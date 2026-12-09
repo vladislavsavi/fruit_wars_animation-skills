@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="28" y1="14" x2="100" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="36" y1="86" x2="92" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#F472B6"/>
+    </linearGradient>
+  </defs>
+  <!-- 9:16 vertical reel frame centered with >=10% empty margin -->
+  <rect x="33" y="14" width="62" height="100" rx="12" fill="url(#bg)" stroke="#818CF8" stroke-width="3"/>
+  <!-- Motion curve across the reel -->
+  <path d="M43 86 C52 86, 56 54, 65 56 C73 58, 76 42, 85 40" stroke="url(#accent)" stroke-width="4" stroke-linecap="round"/>
+  <!-- Keyframe nodes -->
+  <circle cx="43" cy="86" r="4.5" fill="#38BDF8"/>
+  <circle cx="85" cy="40" r="5" fill="#F472B6"/>
+  <!-- Play triangle -->
+  <path d="M58 67 L74 76 L58 85 Z" fill="#F8FAFC" opacity="0.92"/>
+  <!-- Spark accent -->
+  <path d="M98 22 L100 28 L106 30 L100 32 L98 38 L96 32 L90 30 L96 28 Z" fill="#FACC15"/>
+</svg>
