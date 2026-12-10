@@ -81,6 +81,10 @@
 - **Strengths / Weaknesses:** Deadly in fog, narrow crossings, and surprise attacks; struggles in broad daylight open-field slugfests against Apple phalanxes.
 - **Key Rivalry:** Sabotages Apple supply convoys and slips past Pear watchtowers under cover of lowland mist.
 
+### Neutral Bystander / Easter Egg — The Garden Donkey (`donkey`)
+- **Territory:** Any sideline of the Garden (first spotted watching *Garden Run / L01*).
+- **Role:** A tall (~2.4 m), completely unbothered bystander belonging to no faction who occasionally appears in the background of battles, calmly turning his head and flicking his ears while watching the fruit armies fight.
+
 ---
 
 ## 3. Story & Script Generators per Skill

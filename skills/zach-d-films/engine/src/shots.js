@@ -6,6 +6,7 @@ import {
   makeArena,
   makeTree,
   makeWorldMap,
+  makeDonkey,
   gardenAxe,
   gardenShears,
   glowSprite,
@@ -18,7 +19,7 @@ import {
 import { lerp, easeOut, easeInOut, range, V, cam, place, shake, impactShake, timeWarp } from './anim.js';
 
 export const REQUIRED_ASSETS = [
-  'apple', 'lemon', 'pear', 'plum',
+  'apple', 'lemon', 'pear', 'plum', 'donkey',
   'lemon_halved_1',
   'garden_axe', 'garden_shears', 'glass_bottle', 'hoe', 'rake', 'stick',
   'colosseum', 'open_field',
@@ -110,6 +111,9 @@ function shot2({ makeStage }) {
   });
   scene.add(appleArmy.root, lemonArmy.root);
 
+  const donkey = makeDonkey({ height: 2.45 });
+  scene.add(donkey.root);
+
   const c = cam(44);
   return {
     scene, camera: c,
@@ -124,6 +128,14 @@ function shot2({ makeStage }) {
       });
 
       const k = easeInOut(range(t, 0, 3.2));
+      donkey.watch(t, {
+        terrain: field,
+        x: -1.25,
+        z: -4.6,
+        lookAt: [lerp(-0.8, 0.4, k), 0.9, 0.0],
+        bodyOffsetYaw: -0.25,
+        seed: 2,
+      });
       const s = shake(t * 2.4, 1.2);
       place(
         c,
@@ -258,6 +270,9 @@ function shot4({ makeStage }) {
   ring.position.set(0.0, field.surfaceY(0.0, 1.35) + 0.02, 1.35);
   scene.add(ring);
 
+  const donkey = makeDonkey({ height: 2.45 });
+  scene.add(donkey.root);
+
   const c = cam(40);
   return {
     scene, camera: c,
@@ -272,6 +287,16 @@ function shot4({ makeStage }) {
         lemonTarget.animate('Flail', t - 1.15, { speed: 1.3, loop: true, blendFrom: 'Hit', blend: b });
       }
       ring.update(t - 1.25, 1.9, 0.65);
+
+      donkey.watch(t, {
+        terrain: field,
+        x: 0.95,
+        z: -4.2,
+        lookAt: [0.0, 0.9, 1.35],
+        bodyOffsetYaw: 0.30,
+        reactTime: 1.25,
+        seed: 4,
+      });
 
       const k = easeInOut(range(t, 0, 3.0));
       const imp = impactShake(t, 1.25, 2.2, 7.5);
@@ -288,9 +313,12 @@ function shot4({ makeStage }) {
 
 // ============ SHOT 5: Bullet-Time Warrior Slice (12.2 -> 15.2 s) ============
 function shot5({ makeStage }) {
-  const scene = makeStage({ shadowSize: 6, sunDir: [-3, 9, 5], sun: 2.5 });
+  const scene = makeStage({ shadowSize: 9, sunDir: [-3, 9, 5], sun: 2.5 });
   const arena = makeArena('colosseum', { targetWidth: 24 });
   scene.add(arena);
+
+  const donkey = makeDonkey({ height: 2.40 });
+  scene.add(donkey.root);
 
   // Apple General leaps and cleaves Lemon Raider cleanly in two
   const attacker = makeFruitWarrior('apple', { height: 1.58 });
@@ -339,6 +367,16 @@ function shot5({ makeStage }) {
       // Victim swaps seamlessly from animated warrior -> two solid tumbling halves at TI
       victim.updateSlice(wt, TI, { preClip: 'Idle', hitClip: 'Hit', hitPreLead: 0.2, speed: 1.25, upSpeed: 1.35, gravity: 7.2, spin: 2.4 });
 
+      donkey.watch(wt, {
+        terrain: arena,
+        x: -0.38,
+        z: -4.3,
+        lookAt: [0.25, 0.85, 0.0],
+        bodyOffsetYaw: -0.22,
+        reactTime: TI,
+        seed: 5,
+      });
+
       const it = wt - TI;
       slash.update(it, 0.24);
       juice.update(it);
@@ -356,7 +394,7 @@ function shot5({ makeStage }) {
         [lerp(-0.55, 0.65, k) + imp[0] + s[0], lerp(1.05, 1.15, k) + imp[1] + s[1], lerp(4.8, 5.2, k)],
         [0.12, 0.78, 0]
       );
-      return { dof: { focus: c.position.distanceTo(V(0.12, 0.8, 0)), aperture: 0.002, maxblur: 0.006 }, bloom: 0.58 };
+      return { dof: { focus: c.position.distanceTo(V(0.12, 0.8, 0)), aperture: 0.0016, maxblur: 0.0042 }, bloom: 0.58 };
     },
   };
 }

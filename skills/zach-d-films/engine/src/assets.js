@@ -8,6 +8,7 @@ export const MODEL_MANIFEST = {
   lemon: './assets/models/characters/lemon_warrior.glb',
   pear: './assets/models/characters/pear_warrior.glb',
   plum: './assets/models/characters/plum_warrior.glb',
+  donkey: './assets/models/characters/donkey.glb',
 
   // 12 Halved variants
   apple_halved_0: './assets/models/characters/halved/apple_halved_0.glb',
@@ -698,4 +699,124 @@ export function makeSquad(kind = 'apple', {
   }
 
   return { root, general, soldiers, all, updateBattle, setMarch };
+}
+
+export function makeDonkey({ height = 2.4 } = {}) {
+  const gltf = getGltf('donkey');
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  const model = cloneSkeleton(gltf.scene);
+
+  model.traverse(c => {
+    if (c.isMesh) {
+      c.castShadow = true;
+      c.receiveShadow = true;
+      if (Array.isArray(c.material)) c.material = c.material.map(m => m.clone());
+      else if (c.material) c.material = c.material.clone();
+      c.frustumCulled = false;
+    }
+  });
+
+  body.add(model);
+  root.add(body);
+  body.updateMatrixWorld(true);
+
+  const rawBox = computeVisualBox(model);
+  const rawSize = rawBox.getSize(new THREE.Vector3());
+  const rawCenter = rawBox.getCenter(new THREE.Vector3());
+  const scale = rawSize.y > 1e-5 ? height / rawSize.y : 1;
+
+  model.scale.setScalar(scale);
+  model.position.x -= rawCenter.x * scale;
+  model.position.z -= rawCenter.z * scale;
+  model.position.y -= rawBox.min.y * scale;
+  body.updateMatrixWorld(true);
+
+  const finalBox = computeVisualBox(model);
+  const size = finalBox.getSize(new THREE.Vector3());
+
+  const head = model.getObjectByName('DonkeyHead');
+  const earL = model.getObjectByName('DonkeyEar_L');
+  const earR = model.getObjectByName('DonkeyEar_R');
+  const tail = model.getObjectByName('DonkeyTail');
+
+  const restHead = head ? head.rotation.clone() : new THREE.Euler();
+  const restEarL = earL ? earL.rotation.clone() : new THREE.Euler();
+  const restEarR = earR ? earR.rotation.clone() : new THREE.Euler();
+  const restTail = tail ? tail.rotation.clone() : new THREE.Euler();
+
+  function placeOn(terrain, x, z, rotY = null, extraY = 0) {
+    const y = terrain ? surfaceY(terrain, x, z, 0) : 0;
+    root.position.set(x, y + extraY, z);
+    if (rotY !== null) root.rotation.y = rotY;
+    return root;
+  }
+
+  function watch(t, { terrain = null, x = null, z = null, lookAt = null, bodyOffsetYaw = 0.26, reactTime = null, seed = 1 } = {}) {
+    if (x !== null && z !== null) {
+      placeOn(terrain, x, z);
+    }
+
+    let headYaw = bodyOffsetYaw + Math.sin(t * 0.75 + seed) * 0.07;
+    let headPitch = 0;
+
+    if (lookAt) {
+      const lx = Array.isArray(lookAt) ? lookAt[0] : lookAt.x;
+      const ly = Array.isArray(lookAt) ? lookAt[1] : lookAt.y;
+      const lz = Array.isArray(lookAt) ? lookAt[2] : lookAt.z;
+      const dx = lx - root.position.x;
+      const dz = lz - root.position.z;
+      const horiz = Math.hypot(dx, dz) || 1e-3;
+      const targetYaw = Math.atan2(dx, dz);
+      root.rotation.y = targetYaw - bodyOffsetYaw;
+      headYaw = THREE.MathUtils.clamp(bodyOffsetYaw + Math.sin(t * 0.75 + seed) * 0.07, -0.72, 0.72);
+      const dy = ly - (root.position.y + height * 0.68);
+      headPitch = THREE.MathUtils.clamp(-Math.atan2(dy, horiz) * 0.45, -0.22, 0.28);
+    }
+
+    const tiltZ = Math.sin(t * 1.1 + seed * 1.3) * 0.055;
+    const react = (reactTime !== null && t >= reactTime)
+      ? Math.exp(-(t - reactTime) * 2.2) * Math.sin(Math.min(1, (t - reactTime) / 0.14) * Math.PI * 0.5)
+      : 0;
+
+    if (head) {
+      head.rotation.set(
+        restHead.x + headPitch - react * 0.06,
+        restHead.y + headYaw,
+        restHead.z + tiltZ + react * 0.14
+      );
+    }
+
+    const sy = 1 + Math.sin(t * 1.85 + seed) * 0.012;
+    const sxz = 1 / Math.sqrt(sy);
+    body.scale.set(sxz, sy, sxz);
+    body.rotation.z = Math.sin(t * 0.8 + seed * 1.7) * 0.016;
+
+    const flickL = Math.pow(Math.max(0, Math.sin(t * 2.1 + seed * 2.7)), 14) * 0.26;
+    const flickR = Math.pow(Math.max(0, Math.sin(t * 1.7 + seed * 4.1 + 1.2)), 14) * 0.26;
+    if (earL) {
+      earL.rotation.set(
+        restEarL.x + flickL * 0.45 + react * 0.22,
+        restEarL.y,
+        restEarL.z - flickL * 0.85 - react * 0.14
+      );
+    }
+    if (earR) {
+      earR.rotation.set(
+        restEarR.x + flickR * 0.45 + react * 0.22,
+        restEarR.y,
+        restEarR.z + flickR * 0.85 + react * 0.14
+      );
+    }
+
+    if (tail) {
+      tail.rotation.set(
+        restTail.x + 0.05 + Math.sin(t * 1.1 + seed) * 0.04,
+        restTail.y,
+        restTail.z + Math.sin(t * 1.65 + seed * 2.1) * 0.16
+      );
+    }
+  }
+
+  return { root, body, model, head, earL, earR, tail, size, scale, placeOn, watch };
 }

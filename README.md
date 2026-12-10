@@ -6,7 +6,7 @@ An **Antigravity plugin** (adapted from [artemnovitckii/claude-animation-skills]
 
 | Skill | What it makes | Try it with |
 |---|---|---|
-| `/zach-d-films` | **A 3D cartoon "what if" explainer.** Uses the built-in **Fruit Wars** 3D GLB library (4 warriors + 12 halved variants, 6 garden weapons, 2 arenas, 4 trees, WorldMap diorama) in three.js with slow-motion impacts, sparks, a red force ripple, and captions timed to your voiceover. | `Could Apple survive the Garden Axe?` |
+| `/zach-d-films` | **A 3D cartoon "what if" explainer.** Uses the built-in **Fruit Wars** 3D GLB library (4 warriors + 12 halved variants, easter-egg bystander `donkey`, 6 garden weapons, 2 arenas, 4 trees, WorldMap diorama) in three.js with slow-motion impacts, sparks, a red force ripple, and captions timed to your voiceover. | `Could Apple survive the Garden Axe?` |
 | `/stick-figure` | **A stick-figure explainer reel.** A bright cartoon world, stick people with big faces, whip transitions, 1 to 2 word captions, and music and sound effects made in code. Comes with a finished 37 s example. | `Why did pirates wear eye patches?` |
 | `/minimalistic-graphics` | **Black-and-white line art.** Hairline steps rise, one white dot hops up them and gets an orbit at the top, with one quiet line of text. | `Every step feels small until you look back` |
 | `/map-route` | **A 3D map route.** A white city, a route that draws itself while the camera follows, a pin drop, an ETA that counts down and a destination card. | `Home to the gym, 2.8 km` |

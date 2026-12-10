@@ -13,6 +13,7 @@ import {
   makeTree,
   makeWorldMap,
   makeSquad,
+  makeDonkey,
 } from './assets.js';
 
 export {
@@ -28,6 +29,7 @@ export {
   makeTree,
   makeWorldMap,
   makeSquad,
+  makeDonkey,
 };
 
 export const shadow = o => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };
