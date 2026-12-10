@@ -1,6 +1,6 @@
 ---
 name: zach-3d-films
-description: Makes a 3D cartoon "what if" explainer short (9:16) in three.js using the Fruit Wars 3D GLB asset library, in the style of Zack D. Films-type videos. The same skill as /zach-d-films under the name used in the reel. Slow-motion impacts, sparks, a red force ripple and 1 to 3 word captions timed to the voiceover. Use when the user asks for /zach-3d-films, a 3D cartoon explainer or a "could X stop Y" short.
+description: Makes a 3D cartoon "what if" explainer reel (9:16, minimum 1m 10s / 70–90+ s plus 2.80s 4-face intro bumper) in three.js using the Fruit Wars 3D GLB asset library, in the style of Zack D. Films-type videos. The same skill as /zach-d-films under the name used in the reel. Slow-motion impacts, sparks, juice splashes, English voiceover + garden ambience, and 1 to 3 word captions timed to the voiceover. Use when the user asks for /zach-3d-films, a 3D cartoon explainer or a "could X stop Y" reel.
 ---
 
 # /zach-3d-films

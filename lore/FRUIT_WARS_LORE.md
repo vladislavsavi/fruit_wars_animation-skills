@@ -94,6 +94,11 @@
 
 ## 3. Story & Script Generators per Skill
 
+> **Production Format Standard (`>= 1 min 10 s` / `70+ s` Minimum):**
+> Every new Fruit Wars reel authored from these skills must be **longer than 1 minute — minimum `1 minute 10 seconds` (`vo.wav >= 70.0 s` main story, `>= 72.8 s` total with the mandatory `2.80 s` 4-face intro bumper)** unless the user explicitly asks for a shorter clip:
+> - **English-only voiceover:** `185–230` English words (`18–25` punchy sentences across 6 narrative beats: *Hook → Setup & Doctrine → Opening Clash → "But" Twist/Ambush → Slow-Mo Mechanism → Aftermath & Cliffhanger*), gated via `ffprobe` (`vo.wav >= 70.0 s`) before alignment.
+> - **Dynamic pacing:** **`18–26` distinct 3D shots (`2.5–4.2 s` each)** plus `2–4` Donkey cameos and arena-aware garden ambience mixed under the voice.
+
 When the user asks for a Fruit Wars reel (or asks for a reel involving the fruit characters/world without custom copy), pull factions, territories, generals/soldiers, and accent colors from this file and `factions.json`:
 
 | Skill | How to Use Fruit Wars Lore |
