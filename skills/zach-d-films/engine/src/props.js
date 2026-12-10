@@ -10,6 +10,7 @@ import {
   makeSliceableWarrior,
   makeWeapon,
   makeArena,
+  makeGardenProp,
   makeTree,
   makeWorldMap,
   makeSquad,
@@ -27,6 +28,7 @@ export {
   makeSliceableWarrior,
   makeWeapon,
   makeArena,
+  makeGardenProp,
   makeTree,
   makeWorldMap,
   makeSquad,
@@ -47,6 +49,14 @@ export const glassBottle = (opts) => makeWeapon('glass_bottle', opts);
 export const hoe = (opts) => makeWeapon('hoe', opts);
 export const rake = (opts) => makeWeapon('rake', opts);
 export const stick = (opts) => makeWeapon('stick', opts);
+
+// ---------- Fruit Wars garden props (loaded from GLB) ----------
+export const wheelbarrow = (opts) => makeGardenProp('wheelbarrow', opts);
+export const wateringCan = (opts) => makeGardenProp('watering_can', opts);
+export const clayPot = (opts) => makeGardenProp('clay_pot', opts);
+export const compostCrate = (opts) => makeGardenProp('compost_crate', opts);
+export const gardenBucket = (opts) => makeGardenProp('garden_bucket', opts);
+export const gardenHose = (opts) => makeGardenProp('garden_hose', opts);
 
 // ---------- effects ----------
 let _glow;

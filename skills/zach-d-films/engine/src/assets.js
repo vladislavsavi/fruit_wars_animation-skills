@@ -32,9 +32,20 @@ export const MODEL_MANIFEST = {
   rake: './assets/models/weapons/rake.glb',
   stick: './assets/models/weapons/stick.glb',
 
-  // 2 Arenas
+  // 2 Legacy + 3 Garden Arenas
+  garden_beds: './assets/models/arenas/garden_beds.glb',
+  orchard_courtyard: './assets/models/arenas/orchard_courtyard.glb',
+  berry_meadow: './assets/models/arenas/berry_meadow.glb',
   colosseum: './assets/models/arenas/colosseum.glb',
   open_field: './assets/models/arenas/open_field.glb',
+
+  // 6 Garden Props
+  wheelbarrow: './assets/models/props/wheelbarrow.glb',
+  watering_can: './assets/models/props/watering_can.glb',
+  garden_bucket: './assets/models/props/garden_bucket.glb',
+  garden_hose: './assets/models/props/garden_hose.glb',
+  clay_pot: './assets/models/props/clay_pot.glb',
+  compost_crate: './assets/models/props/compost_crate.glb',
 
   // 4 Trees + 2 WorldMap diorama parts
   apple_tree: './assets/models/environment/apple_tree.glb',
@@ -642,14 +653,60 @@ export function makeWeapon(kind = 'garden_axe', { scale = 1.0, length = null } =
   return root;
 }
 
-export function makeArena(kind = 'colosseum', { targetWidth = 24 } = {}) {
+export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {}) {
   const { root, model, size } = cloneModel(kind, { targetWidth, ground: false, centerXZ: true, castShadow: false, receiveShadow: true });
+  model.traverse(c => {
+    if (!c.isMesh) return;
+    c.receiveShadow = true;
+    const isFloorLike = /ground|floor|lawn|pond|water|path|patio|tile/i.test(c.name);
+    const mats = Array.isArray(c.material) ? c.material : [c.material];
+    const isGlass = mats.some(m => m && (m.transparent || /glass/i.test(m.name)));
+    c.castShadow = !isFloorLike && !isGlass;
+  });
   // Shift vertically so the walkable floor center at (0, 0) is strictly at y = 0.000
   const floorAtCenter = surfaceY(root, 0, 0, 0);
   model.position.y -= floorAtCenter;
   root.updateMatrixWorld(true);
+  root.userData.isArena = true;
+  root.userData.arenaKind = kind;
   root.size = size;
   root.surfaceY = (x, z) => surfaceY(root, x, z, 0);
+  return root;
+}
+
+export function makeGardenProp(kind = 'clay_pot', { height = null, scale = 1.0 } = {}) {
+  const { root, model } = cloneModel(kind, { ground: false, centerXZ: false, castShadow: true, receiveShadow: true });
+  model.position.set(0, 0, 0);
+  model.scale.setScalar(1);
+  root.updateMatrixWorld(true);
+
+  const rawBox = computeVisualBox(model);
+  const rawSize = rawBox.getSize(new THREE.Vector3());
+  const rawCenter = rawBox.getCenter(new THREE.Vector3());
+  const s = height != null && rawSize.y > 1e-5 ? height / rawSize.y : scale;
+
+  model.scale.setScalar(s);
+  model.position.set(-rawCenter.x * s, -rawBox.min.y * s, -rawCenter.z * s);
+  root.updateMatrixWorld(true);
+
+  const finalBox = computeVisualBox(model);
+  const size = finalBox.getSize(new THREE.Vector3());
+  const bodyRadius = Math.max(size.x, size.z) * 0.45;
+  const fullRadius = Math.max(size.x, size.z) * 0.50;
+  root.userData.isGardenProp = true;
+  root.userData.propKind = kind;
+  root.userData.bodyRadius = bodyRadius;
+  root.userData.fullRadius = fullRadius;
+  root.userData.collisionRadius = bodyRadius;
+  root.size = size;
+  root.bodyRadius = bodyRadius;
+  root.fullRadius = fullRadius;
+  root.placeOn = (terrain, x, z, rotY = null) => {
+    const y = terrain ? surfaceY(terrain, x, z, 0) : 0;
+    root.position.set(x, y, z);
+    if (rotY !== null) root.rotation.y = rotY;
+    return root;
+  };
   return root;
 }
 

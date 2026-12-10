@@ -30,8 +30,11 @@
 | Location | 3D Asset Key | Narrative Role |
 |---|---|---|
 | **The Garden War Table** | `world_map_base` + `world_map_regions` | Strategic overview of all 26 Garden regions, invasion arrows, and shifting borders. |
-| **The Open Field** | `open_field` | Central contested meadow where full faction armies (`makeSquad`) clash over harvest routes. |
-| **The Colosseum** | `colosseum` | Ancient stone arena where rival generals settle border disputes in high-stakes duels or champion bouts. |
+| **Sunny Garden Beds** | `garden_beds` | Contested vegetable patch with raised timber beds (pumpkins, cabbages, carrots, tomatoes, eggplants), white picket fence, tall sunflowers, red garden shed, and glass greenhouse. |
+| **Orchard Courtyard** | `orchard_courtyard` | Sunlit cobbled patio framed by a blooming Rose Pergola Arch with 4-faction bunting flags, sunlit greenhouse behind, sunflowers, and berry planters — where rival generals duel and legions rally. |
+| **Berry Meadow** | `berry_meadow` | Lush meadow clearing beside a turquoise lily-pad pond with wooden footbridge, cattail reeds, raspberry & blueberry bushes, and cozy garden shed — ideal for flank ambushes. |
+| **Garden Sideline Props** | `wheelbarrow`, `watering_can`, `clay_pot`, `compost_crate`, `garden_bucket`, `garden_hose` | Game-accurate garden props (`makeGardenProp`) placed outside fighting lanes to ground every yard and bed. |
+| **Legacy Arenas** | `open_field`, `colosseum` | Classic neutral dirt field and stone colosseum arenas preserved for backward compatibility. |
 
 ---
 
@@ -93,7 +96,7 @@ When the user asks for a Fruit Wars reel (or asks for a reel involving the fruit
 
 | Skill | How to Use Fruit Wars Lore |
 |---|---|
-| **`/zach-d-films`** & **`/zach-3d-films`** | Full 3D war explainers, general duels, or tactical *"What if..."* tests (`"Could an Apple phalanx stop a Lemon blitz?"`, `"Why did the Plum Clan win the Fog Ambush?"`). Use `makeSquad` for armies (soldiers behind a taller general) + `makeFruitWarrior` / `makeHalvedFruit` for close-up impacts, with `colosseum`, `open_field`, `world_map_base`, and faction trees. |
+| **`/zach-d-films`** & **`/zach-3d-films`** | Full 3D war explainers, general duels, or tactical *"What if..."* tests (`"Could an Apple phalanx stop a Lemon blitz?"`, `"Why did the Plum Clan win the Fog Ambush?"`). Use `makeSquad` for armies (soldiers behind a taller general) + `makeFruitWarrior` / `makeSliceableWarrior` for close-up impacts, with `garden_beds`, `orchard_courtyard`, `berry_meadow`, `world_map_base`, garden props (`makeGardenProp`), and faction trees. |
 | **`/map-route`** | Military marches, supply convoys, or flank raids between Garden zones (e.g., `"Apple Orchard to Open Field, 2.8 km"`), using the attacking faction's `accent` hex and Garden landmarks in `places`. |
 | **`/graph`** | War campaign analytics: territories captured across the 26 regions, legion headcount growth, border raids per month, or harvest reserves. |
 | **`/breakdown`** | Tactical anatomy/dossier of a faction weapon, war shield, or border outpost (`6` crisp specs or dry soldier humor). |

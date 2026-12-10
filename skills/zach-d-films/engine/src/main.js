@@ -34,8 +34,8 @@ const SKY_FRAG = `
 export function skyMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: {
-      top: { value: new THREE.Color(0x2b78d6) }, mid: { value: new THREE.Color(0x5b9fea) },
-      horizon: { value: new THREE.Color(0x92c3f2) }, floorC: { value: new THREE.Color(0xa9cdf1) },
+      top: { value: new THREE.Color(0x1c86ee) }, mid: { value: new THREE.Color(0x5eb8ff) },
+      horizon: { value: new THREE.Color(0xbde8ff) }, floorC: { value: new THREE.Color(0x99d6f7) },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = (modelMatrix*vec4(position,1.)).xyz - cameraPosition; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = gl_Position.w; }`,
     fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, toneMapped: false,
@@ -60,23 +60,56 @@ const envScene = new THREE.Scene();
 }
 const envTex = pmrem.fromScene(envScene, 0.02).texture;
 
-export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.3 } = {}) {
+function buildSkyClouds() {
+  const clouds = new THREE.Group();
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
+  const sphere = new THREE.SphereGeometry(1, 14, 10);
+  const clusters = [
+    [-16, 15.5, -34, 1.3], [-7.5, 18.2, -38, 1.5], [1.2, 16.0, -32, 1.25],
+    [10.5, 19.5, -40, 1.55], [18.5, 15.0, -35, 1.25], [-11.5, 14.5, -28, 1.05], [7.0, 14.8, -28, 1.1],
+  ];
+  const puffs = [[-1.1, -0.1, 0, 1.15], [-0.35, 0.35, 0.2, 1.45], [0.55, 0.25, -0.1, 1.35], [1.3, -0.15, 0.1, 1.05]];
+  for (const [cx, cy, cz, sc] of clusters) {
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    cg.scale.setScalar(sc);
+    for (const [px, py, pz, pr] of puffs) {
+      const m = new THREE.Mesh(sphere, cloudMat);
+      m.position.set(px * 1.4, py * 1.1, pz);
+      m.scale.set(pr * 1.35, pr * 0.85, pr * 1.1);
+      m.castShadow = false;
+      m.receiveShadow = false;
+      m.userData.ignoreSurface = true;
+      m.userData.ignoreBounds = true;
+      cg.add(m);
+    }
+    clouds.add(cg);
+  }
+  return clouds;
+}
+
+export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.4, clouds = true } = {}) {
   const scene = new THREE.Scene();
   scene.environment = envTex;
-  scene.environmentIntensity = 1.0;
+  scene.environmentIntensity = 1.05;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 48, 24), skyMaterial());
   sky.frustumCulled = false; sky.renderOrder = -10;
   scene.add(sky); scene.userData.sky = sky;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x1a3a66, opacity: 0.32 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x7f93ad, 0.75); scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff3e6, sun);
+  if (clouds) {
+    const cloudGrp = buildSkyClouds();
+    scene.add(cloudGrp);
+    scene.userData.clouds = cloudGrp;
+  }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x1a3a66, opacity: 0.26 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.025; ground.receiveShadow = true; scene.add(ground);
+  const hemi = new THREE.HemisphereLight(0xe6f6ff, 0x7db343, 0.92); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xfff5dc, sun);
   key.position.set(...sunDir); key.castShadow = true;
   key.shadow.mapSize.set(1536, 1536);
   const c = key.shadow.camera; c.left = c.bottom = -shadowSize; c.right = c.top = shadowSize; c.near = 0.5; c.far = 30;
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
   scene.add(key, key.target);
-  const rim = new THREE.DirectionalLight(0xdbe9ff, 1.2); rim.position.set(4, 3, -5); scene.add(rim);
+  const rim = new THREE.DirectionalLight(0xfff0d4, 1.0); rim.position.set(4, 3, -5); scene.add(rim);
   scene.userData.key = key;
   return scene;
 }
@@ -89,14 +122,16 @@ const renderPass = new RenderPass(dummyScene, dummyCam);
 const bokeh = new BokehPass(dummyScene, dummyCam, { focus: 2, aperture: 0.002, maxblur: 0.01 });
 const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.25, 0.4, 1.6);
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.28 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.16 }, uSat: { value: 1.12 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uSat; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*7.13) * 43758.5453); }
     void main(){ vec4 c = texture2D(tDiffuse, vUv);
+      float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(lum), c.rgb, uSat);
       vec2 q = vUv - 0.5; q.x *= 0.5625;
-      c.rgb *= 1.0 - uVig * smoothstep(0.18, 0.62, length(q));
-      c.rgb += (h(vUv*1280.0) - 0.5) * 0.018;
+      c.rgb *= 1.0 - uVig * smoothstep(0.22, 0.68, length(q));
+      c.rgb += (h(vUv*1280.0) - 0.5) * 0.014;
       gl_FragColor = c; }`,
 });
 composer.addPass(renderPass);

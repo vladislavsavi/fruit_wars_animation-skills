@@ -8,6 +8,11 @@ import {
   makeWorldMap,
   makeDonkey,
   resolveCollisions,
+  wheelbarrow,
+  wateringCan,
+  clayPot,
+  compostCrate,
+  gardenHose,
   gardenAxe,
   gardenShears,
   glassBottle,
@@ -21,7 +26,8 @@ export const REQUIRED_ASSETS = [
   'apple', 'lemon', 'pear', 'plum', 'donkey',
   'lemon_halved_1',
   'garden_axe', 'garden_shears', 'glass_bottle', 'hoe', 'rake', 'stick',
-  'colosseum', 'open_field',
+  'garden_beds', 'orchard_courtyard', 'berry_meadow',
+  'wheelbarrow', 'watering_can', 'clay_pot', 'compost_crate', 'garden_hose',
   'apple_tree', 'lemon_tree', 'pear_tree', 'plum_tree',
   'world_map_base', 'world_map_regions',
 ];
@@ -81,17 +87,17 @@ function shot1({ makeStage }) {
   };
 }
 
-// ============ SHOT 2: Massive OpenField Army Charge (2.8 -> 6.0 s) — 22 warriors charging ============
+// ============ SHOT 2: Massive Sunny Garden Beds Charge (2.8 -> 6.0 s) — 22 warriors charging ============
 function shot2({ makeStage }) {
   const scene = makeStage({ shadowSize: 14, sunDir: [-6, 12, 7], sun: 2.4 });
-  const field = makeArena('open_field', { targetWidth: 28 });
+  const field = makeArena('garden_beds', { targetWidth: 30 });
   scene.add(field);
 
   const treeSpecs = [
-    ['apple', -6.8, -5.0, 4.4],
-    ['lemon', 6.8, -4.6, 4.3],
-    ['pear', -5.4, 5.2, 4.5],
-    ['plum', 5.6, 5.0, 4.4],
+    ['apple', -7.4, -10.0, 4.6],
+    ['lemon', 7.4, -10.0, 4.5],
+    ['pear', -10.8, 4.6, 4.4],
+    ['plum', 10.8, 4.6, 4.4],
   ];
   for (const [kind, x, z, h] of treeSpecs) {
     const tr = makeTree(kind, { height: h });
@@ -99,14 +105,20 @@ function shot2({ makeStage }) {
     scene.add(tr);
   }
 
+  const wb = wheelbarrow({ height: 0.95 }).placeOn(field, -4.45, -3.75, 0.55);
+  const wc = wateringCan({ height: 0.65 }).placeOn(field, 4.35, -3.65, -0.8);
+  const cp = clayPot({ height: 0.70 }).placeOn(field, 2.45, -4.65, 0.2);
+  wb.userData.collisionFixed = wc.userData.collisionFixed = cp.userData.collisionFixed = true;
+  scene.add(wb, wc, cp);
+
   const appleArmy = makeSquad('apple', {
-    count: 10, columns: 4, spacing: 1.32,
-    soldierHeight: 1.24, generalHeight: 1.58,
+    count: 8, columns: 4, spacing: 1.26,
+    soldierHeight: 1.20, generalHeight: 1.56,
     weapon: 'stick', generalWeapon: 'garden_axe', seed: 5,
   });
   const lemonArmy = makeSquad('lemon', {
-    count: 10, columns: 4, spacing: 1.32,
-    soldierHeight: 1.24, generalHeight: 1.58,
+    count: 8, columns: 4, spacing: 1.26,
+    soldierHeight: 1.20, generalHeight: 1.56,
     weapon: 'garden_shears', generalWeapon: 'garden_axe', seed: 9,
   });
   scene.add(appleArmy.root, lemonArmy.root);
@@ -120,23 +132,23 @@ function shot2({ makeStage }) {
     update(t) {
       appleArmy.updateBattle(t, {
         mode: 'charge', terrain: field,
-        basePos: [-3.95, 0.25], heading: Math.PI / 2, advanceSpeed: 0.95, maxDist: 1.75,
+        basePos: [-3.75, 0.25], heading: Math.PI / 2, advanceSpeed: 0.95, maxDist: 1.60,
       });
       lemonArmy.updateBattle(t, {
         mode: 'charge', terrain: field,
-        basePos: [3.95, -0.25], heading: -Math.PI / 2, advanceSpeed: 0.95, maxDist: 1.75,
+        basePos: [3.75, -0.25], heading: -Math.PI / 2, advanceSpeed: 0.95, maxDist: 1.60,
       });
 
       const k = easeInOut(range(t, 0, 3.2));
       donkey.watch(t, {
         terrain: field,
-        x: -1.25,
-        z: -4.6,
+        x: -1.45,
+        z: -5.0,
         lookAt: [lerp(-0.8, 0.4, k), 0.9, 0.0],
         bodyOffsetYaw: -0.25,
         seed: 2,
       });
-      resolveCollisions([appleArmy, lemonArmy, donkey], { terrain: field, padding: 0.16 });
+      resolveCollisions([appleArmy, lemonArmy, donkey, wb, wc, cp], { terrain: field, padding: 0.16 });
       const s = shake(t * 2.4, 1.2);
       place(
         c,
@@ -148,11 +160,19 @@ function shot2({ makeStage }) {
   };
 }
 
-// ============ SHOT 3: Frontline Clash & Heavy Axe Shockwave (6.0 -> 9.2 s) ============
+// ============ SHOT 3: Frontline Clash in Orchard Courtyard (6.0 -> 9.2 s) ============
 function shot3({ makeStage }) {
   const scene = makeStage({ shadowSize: 10, sunDir: [-4, 10, 6], sun: 2.5 });
-  const arena = makeArena('colosseum', { targetWidth: 24 });
+  const arena = makeArena('orchard_courtyard', { targetWidth: 30 });
   scene.add(arena);
+
+  for (const [kind, x, z, h] of [['apple', -6.8, -10.4, 4.5], ['lemon', 6.8, -10.4, 4.4]]) {
+    const tr = makeTree(kind, { height: h });
+    tr.position.set(x, arena.surfaceY(x, z), z);
+    scene.add(tr);
+  }
+  scene.add(clayPot({ height: 0.72 }).placeOn(arena, -3.8, -3.8, 0.4));
+  scene.add(compostCrate({ height: 0.85 }).placeOn(arena, 3.9, -3.6, -0.35));
 
   // Background clashing squads
   const bgApple = makeSquad('apple', { count: 5, columns: 3, spacing: 1.28, soldierHeight: 1.2, generalHeight: 1.45, weapon: 'stick', seed: 11 });
@@ -236,17 +256,22 @@ function shot3({ makeStage }) {
   };
 }
 
-// ============ SHOT 4: Pear & Plum Flank Ambush (9.2 -> 12.2 s) — 16 warriors on OpenField ============
+// ============ SHOT 4: Pear & Plum Flank Ambush in Berry Meadow (9.2 -> 12.2 s) — 16 warriors ============
 function shot4({ makeStage }) {
-  const scene = makeStage({ shadowSize: 12, sunDir: [-5, 11, 6], sun: 2.35 });
-  const field = makeArena('open_field', { targetWidth: 28 });
+  const scene = makeStage({ shadowSize: 12, sunDir: [-5, 11, 6], sun: 2.4 });
+  const field = makeArena('berry_meadow', { targetWidth: 30 });
   scene.add(field);
 
-  for (const [kind, x, z, h] of [['pear', -4.2, -3.6, 4.3], ['plum', 4.4, -3.4, 4.2], ['apple', -4.6, 3.8, 4.0]]) {
+  for (const [kind, x, z, h] of [['pear', -10.4, -4.5, 4.4], ['plum', 9.2, -4.5, 4.3], ['apple', -8.8, 4.4, 4.2]]) {
     const tr = makeTree(kind, { height: h });
     tr.position.set(x, field.surfaceY(x, z), z);
     scene.add(tr);
   }
+  const wc4 = wateringCan({ height: 0.65 }).placeOn(field, -5.2, 3.4, 0.6);
+  const cc4 = compostCrate({ height: 0.85 }).placeOn(field, 5.4, 3.4, -0.45);
+  const gh4 = gardenHose({ height: 0.55 }).placeOn(field, -4.2, -3.8, 0.3);
+  wc4.userData.collisionFixed = cc4.userData.collisionFixed = gh4.userData.collisionFixed = true;
+  scene.add(wc4, cc4, gh4);
 
   const pearSq = makeSquad('pear', { count: 6, columns: 3, spacing: 1.46, soldierHeight: 1.24, generalHeight: 1.58, weapon: 'hoe', generalWeapon: 'rake', seed: 14 });
   const plumSq = makeSquad('plum', { count: 6, columns: 3, spacing: 1.46, soldierHeight: 1.24, generalHeight: 1.58, weapon: 'garden_shears', generalWeapon: 'garden_shears', seed: 15 });
@@ -297,15 +322,15 @@ function shot4({ makeStage }) {
 
       donkey.watch(t, {
         terrain: field,
-        x: 0.95,
-        z: -4.2,
+        x: 1.15,
+        z: -4.6,
         lookAt: [0.0, 0.9, 2.05],
         bodyOffsetYaw: 0.30,
         reactTime: 1.25,
         seed: 4,
       });
 
-      resolveCollisions([pearSq, plumSq, lemonTarget, donkey], { terrain: field, padding: 0.20 });
+      resolveCollisions([pearSq, plumSq, lemonTarget, donkey, wc4, cc4, gh4], { terrain: field, padding: 0.20 });
 
       const k = easeInOut(range(t, 0, 3.0));
       const imp = impactShake(t, 1.25, 2.2, 7.5);
@@ -320,11 +345,14 @@ function shot4({ makeStage }) {
   };
 }
 
-// ============ SHOT 5: Bullet-Time Warrior Slice (12.2 -> 15.2 s) ============
+// ============ SHOT 5: Bullet-Time Warrior Slice in Orchard Courtyard (12.2 -> 15.2 s) ============
 function shot5({ makeStage }) {
   const scene = makeStage({ shadowSize: 9, sunDir: [-3, 9, 5], sun: 2.5 });
-  const arena = makeArena('colosseum', { targetWidth: 24 });
+  const arena = makeArena('orchard_courtyard', { targetWidth: 30 });
   scene.add(arena);
+
+  scene.add(clayPot({ height: 0.72 }).placeOn(arena, -3.4, -2.8, 0.3));
+  scene.add(wheelbarrow({ height: 0.95 }).placeOn(arena, 3.6, -2.5, -0.65));
 
   const donkey = makeDonkey({ height: 2.40 });
   scene.add(donkey.root);
@@ -378,8 +406,8 @@ function shot5({ makeStage }) {
 
       donkey.watch(wt, {
         terrain: arena,
-        x: -0.08,
-        z: -4.5,
+        x: -0.05,
+        z: -4.8,
         lookAt: [0.65, 0.85, 0.0],
         bodyOffsetYaw: -0.20,
         reactTime: TI,
@@ -409,11 +437,26 @@ function shot5({ makeStage }) {
   };
 }
 
-// ============ SHOT 6: Grand 4-Legion Colosseum Rally (15.2 -> 18.0 s) — 28 warriors ============
+// ============ SHOT 6: Grand 4-Legion Orchard Courtyard Rally (15.2 -> 18.0 s) — 28 warriors ============
 function shot6({ makeStage }) {
   const scene = makeStage({ shadowSize: 14, sunDir: [-6, 12, 7], sun: 2.45 });
-  const arena = makeArena('colosseum', { targetWidth: 26 });
+  const arena = makeArena('orchard_courtyard', { targetWidth: 30 });
   scene.add(arena);
+
+  for (const [kind, x, z, h] of [
+    ['apple', -7.2, -9.8, 4.6],
+    ['lemon', 7.2, -9.8, 4.5],
+    ['pear', -7.2, 4.2, 4.4],
+    ['plum', 7.2, 4.2, 4.4],
+  ]) {
+    const tr = makeTree(kind, { height: h });
+    tr.position.set(x, arena.surfaceY(x, z), z);
+    scene.add(tr);
+  }
+  scene.add(wheelbarrow({ height: 0.95 }).placeOn(arena, -5.6, -3.2, 0.5));
+  scene.add(wateringCan({ height: 0.65 }).placeOn(arena, 5.4, -3.4, -0.7));
+  scene.add(clayPot({ height: 0.72 }).placeOn(arena, -5.3, 3.2, 0.2));
+  scene.add(compostCrate({ height: 0.85 }).placeOn(arena, 5.5, 3.0, -0.4));
 
   const roster = [
     { kind: 'apple', base: [-2.25, 1.65], head: 0.18, w: 'stick', gw: 'garden_axe', seed: 21 },
