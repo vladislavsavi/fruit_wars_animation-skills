@@ -9,6 +9,7 @@ import {
   makeDonkey,
   gardenAxe,
   gardenShears,
+  glassBottle,
   glowSprite,
   sparks,
   slashArc,
@@ -49,14 +50,14 @@ function shot1({ makeStage }) {
   scene.add(map);
 
   const squads = [
-    { sq: makeSquad('apple', { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.56, generalHeight: 0.72, weapon: 'stick', generalWeapon: 'garden_axe', seed: 1 }), base: [-2.2, 0.25], head: Math.PI / 2 },
-    { sq: makeSquad('lemon', { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.56, generalHeight: 0.72, weapon: 'glass_bottle', generalWeapon: 'garden_axe', seed: 2 }), base: [2.2, -0.25], head: -Math.PI / 2 },
-    { sq: makeSquad('pear',  { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.56, generalHeight: 0.72, weapon: 'hoe', generalWeapon: 'rake', seed: 3 }), base: [-0.25, -2.0], head: 0.08 },
-    { sq: makeSquad('plum',  { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.56, generalHeight: 0.72, weapon: 'garden_shears', generalWeapon: 'garden_shears', seed: 4 }), base: [0.25, 2.0], head: Math.PI - 0.08 },
+    { sq: makeSquad('apple', { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.64, generalHeight: 0.82, weapon: 'stick', generalWeapon: 'garden_axe', seed: 1 }), base: [-1.85, 0.2], head: Math.PI / 2 },
+    { sq: makeSquad('lemon', { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.64, generalHeight: 0.82, weapon: 'glass_bottle', generalWeapon: 'garden_axe', seed: 2 }), base: [1.85, -0.2], head: -Math.PI / 2 },
+    { sq: makeSquad('pear',  { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.64, generalHeight: 0.82, weapon: 'hoe', generalWeapon: 'rake', seed: 3 }), base: [-0.35, -2.05], head: 0.08 },
+    { sq: makeSquad('plum',  { count: 3, columns: 3, spacing: 0.48, soldierHeight: 0.64, generalHeight: 0.82, weapon: 'garden_shears', generalWeapon: 'garden_shears', seed: 4 }), base: [0.25, 1.65], head: Math.PI - 0.08 },
   ];
   squads.forEach(s => scene.add(s.sq.root));
 
-  const c = cam(38);
+  const c = cam(40);
   return {
     scene, camera: c,
     update(t) {
@@ -66,14 +67,14 @@ function shot1({ makeStage }) {
           terrain: map,
           basePos: s.base,
           heading: s.head,
-          advanceSpeed: 0.26,
+          advanceSpeed: 0.12,
         });
       });
       const k = easeInOut(range(t, 0, 2.8));
       const s = shake(t, 0.55);
       place(
         c,
-        [lerp(-2.8, 0.15, k) + s[0], lerp(6.6, 3.6, k) + s[1], lerp(9.2, 6.2, k)],
+        [lerp(-2.5, 0.15, k) + s[0], lerp(6.8, 3.9, k) + s[1], lerp(9.8, 6.8, k)],
         [0, lerp(0.55, 0.85, k), 0]
       );
       return { dof: { focus: c.position.distanceTo(V(0, 0.85, 0)), aperture: 0.0018, maxblur: 0.005 }, bloom: 0.35 };
@@ -160,34 +161,34 @@ function shot3({ makeStage }) {
 
   // Foreground generals duel
   const appleGen = makeFruitWarrior('apple', { height: 1.62 });
-  appleGen.placeOn(arena, 0.78, 0.35, -Math.PI / 2);
-  appleGen.attachWeapon(gardenAxe({ length: 1.15 }));
+  appleGen.placeOn(arena, 0.72, 0.35, -Math.PI / 2);
+  appleGen.attachWeapon(gardenAxe({ scale: 1.06 }));
   scene.add(appleGen.root);
 
   const lemonGen = makeFruitWarrior('lemon', { height: 1.62 });
-  lemonGen.placeOn(arena, -1.35, 0.35, Math.PI / 2);
-  lemonGen.attachWeapon(gardenAxe({ length: 1.2 }));
+  lemonGen.placeOn(arena, -1.40, 0.35, Math.PI / 2);
+  lemonGen.attachWeapon(gardenAxe({ scale: 1.06 }));
   scene.add(lemonGen.root);
 
   const hitMesh = appleGen.getHitMesh();
   const ripple = rippleOverlay(hitMesh);
   const slash = slashArc(0xffe07d, 1.3);
-  slash.position.set(0.45, 0.95, 0.45);
+  slash.position.set(0.42, 0.92, 0.38);
   scene.add(slash);
 
   const sp = sparks(130, { speed: 2.5, spread: 1.5, gravity: -4.0, life: 0.85, size: 0.032, seed: 7, color: [1, 0.6, 0.2], dir: V(1, 0.5, 0.2) });
-  sp.position.set(0.45, 0.95, 0.38);
+  sp.position.set(0.42, 0.92, 0.38);
   scene.add(sp);
 
   const ring = dustRing(0xd8caa8);
-  ring.position.set(0.45, arena.surfaceY(0.45, 0.35) + 0.02, 0.35);
+  ring.position.set(0.42, arena.surfaceY(0.42, 0.35) + 0.02, 0.35);
   scene.add(ring);
 
   const flash = glowSprite(0xff9a44, 0.55);
-  flash.position.set(0.45, 0.95, 0.42);
+  flash.position.set(0.42, 0.92, 0.42);
   scene.add(flash);
 
-  const TI = 1.45;
+  const TI = 1.28;
   const c = cam(38);
   return {
     scene, camera: c,
@@ -197,15 +198,15 @@ function shot3({ makeStage }) {
       bgApple.updateBattle(wt, { mode: 'clash', terrain: arena, basePos: [-1.45, -2.1], heading: Math.PI / 2 });
       bgLemon.updateBattle(wt, { mode: 'clash', terrain: arena, basePos: [1.45, -2.1], heading: -Math.PI / 2 });
 
-      // Lemon General leaps then unleashes SwingHeavy
-      const leapK = easeInOut(range(wt, 0.0, 0.8));
-      const lx = lerp(-1.45, -0.35, leapK);
+      // Lemon General leaps then unleashes SwingHeavy hitting around wt = TI
+      const leapK = easeInOut(range(wt, 0.0, 0.82));
+      const lx = lerp(-1.40, -0.18, leapK);
       lemonGen.placeOn(arena, lx, 0.35, Math.PI / 2);
-      if (wt < 0.65) {
+      if (wt < 0.62) {
         lemonGen.animate('Jump', wt, { speed: 1.0, loop: false });
       } else {
-        const b = range(wt, 0.65, 0.82);
-        lemonGen.animate('SwingHeavy', wt - 0.65, { speed: 1.35, loop: false, blendFrom: 'Jump', blend: b });
+        const b = range(wt, 0.62, 0.80);
+        lemonGen.animate('SwingHeavy', wt - 0.62, { speed: 1.18, loop: false, blendFrom: 'Jump', blend: b });
       }
 
       // Apple General braces then takes Hit
@@ -214,7 +215,7 @@ function shot3({ makeStage }) {
       } else {
         appleGen.animate('Hit', wt - (TI - 0.1), { speed: 1.0, loop: false });
         const push = easeOut(range(wt, TI, TI + 0.4)) * 0.25;
-        appleGen.placeOn(arena, 0.78 + push, 0.35, -Math.PI / 2);
+        appleGen.placeOn(arena, 0.72 + push, 0.35, -Math.PI / 2);
       }
 
       const it = wt - TI;
@@ -237,8 +238,8 @@ function shot3({ makeStage }) {
       const drift = shake(t, 0.45);
       place(
         c,
-        [lerp(-0.4, 0.35, k) + imp[0] + drift[0], lerp(1.1, 0.95, k) + imp[1] + drift[1], lerp(5.9, 4.7, k) + imp[2]],
-        [lerp(-0.15, 0.2, k), 0.88, 0.25]
+        [lerp(-0.25, 0.25, k) + imp[0] + drift[0], lerp(1.15, 0.98, k) + imp[1] + drift[1], lerp(6.5, 5.3, k) + imp[2]],
+        [lerp(-0.1, 0.15, k), 0.88, 0.25]
       );
       return { dof: { focus: c.position.distanceTo(V(0.15, 0.9, 0.35)), aperture: 0.002, maxblur: 0.006 }, bloom: 0.6 };
     },
@@ -261,9 +262,10 @@ function shot4({ makeStage }) {
   const plumSq = makeSquad('plum', { count: 6, columns: 3, spacing: 0.95, soldierHeight: 1.24, generalHeight: 1.58, weapon: 'garden_shears', generalWeapon: 'garden_shears', seed: 15 });
   scene.add(pearSq.root, plumSq.root);
 
-  // Foreground Lemon raider knocked down by Pear's Rake
+  // Foreground Lemon raider armed with a bottle, knocked down by Pear's Rake
   const lemonTarget = makeFruitWarrior('lemon', { height: 1.4 });
   lemonTarget.placeOn(field, 0.0, 1.35, -0.4);
+  lemonTarget.attachWeapon(glassBottle());
   scene.add(lemonTarget.root);
 
   const ring = dustRing(0xcab998);
@@ -277,8 +279,8 @@ function shot4({ makeStage }) {
   return {
     scene, camera: c,
     update(t) {
-      pearSq.updateBattle(t, { mode: 'clash', terrain: field, basePos: [-1.8, 0.1], heading: 0.85, clashTime: 0.55 });
-      plumSq.updateBattle(t, { mode: 'charge', terrain: field, basePos: [3.1, -0.4], heading: -0.95, advanceSpeed: 0.75 });
+      pearSq.updateBattle(t, { mode: 'clash', terrain: field, basePos: [-1.55, 0.05], heading: 0.85, clashTime: 0.55 });
+      plumSq.updateBattle(t, { mode: 'charge', terrain: field, basePos: [2.55, -0.35], heading: -0.95, advanceSpeed: 0.65 });
 
       if (t < 1.15) {
         lemonTarget.animate('Hit', t, { speed: 1.15, loop: false });
@@ -303,7 +305,7 @@ function shot4({ makeStage }) {
       const s = shake(t, 0.5);
       place(
         c,
-        [lerp(-1.5, 1.4, k) + imp[0] + s[0], lerp(1.85, 1.45, k) + imp[1] + s[1], lerp(8.6, 7.2, k)],
+        [lerp(-1.05, 1.05, k) + imp[0] + s[0], lerp(1.9, 1.5, k) + imp[1] + s[1], lerp(9.4, 7.9, k)],
         [0, 0.85, 0.2]
       );
       return { dof: { focus: c.position.distanceTo(V(0, 0.85, 0.3)), aperture: 0.0018, maxblur: 0.005 }, bloom: 0.35 };
@@ -320,13 +322,13 @@ function shot5({ makeStage }) {
   const donkey = makeDonkey({ height: 2.40 });
   scene.add(donkey.root);
 
-  // Apple General leaps and cleaves Lemon Raider cleanly in two
+  // Apple General strides in and cleaves Lemon Raider cleanly in two
   const attacker = makeFruitWarrior('apple', { height: 1.58 });
   attacker.placeOn(arena, -1.35, 0.0, Math.PI / 2);
-  attacker.attachWeapon(gardenAxe({ length: 1.2 }));
+  attacker.attachWeapon(gardenAxe({ scale: 1.08 }));
   scene.add(attacker.root);
 
-  const victim = makeSliceableWarrior('lemon', { variant: 1, height: 1.45, weapon: 'garden_shears' });
+  const victim = makeSliceableWarrior('lemon', { variant: 1, height: 1.45, weapon: 'garden_shears', weaponScale: 1.0 });
   victim.placeOn(arena, 0.25, 0.0, -0.35);
   scene.add(victim.root);
 
@@ -354,14 +356,14 @@ function shot5({ makeStage }) {
     update(t) {
       const wt = timeWarp(t, 0.85, 2.05, 0.22);
 
-      // Attacker strides forward then delivers SwingHeavy
-      const stepK = easeInOut(range(wt, 0.0, 0.85));
-      attacker.placeOn(arena, lerp(-1.45, -0.68, stepK), 0.0, Math.PI / 2);
-      if (wt < 0.35) {
+      // Attacker strides forward then delivers SwingHeavy landing cleanly at wt = TI
+      const stepK = easeInOut(range(wt, 0.0, 0.88));
+      attacker.placeOn(arena, lerp(-1.35, -0.46, stepK), 0.0, Math.PI / 2);
+      if (wt < 0.25) {
         attacker.animate('Walk', wt, { speed: 1.8, loop: true });
       } else {
-        const b = range(wt, 0.35, 0.52);
-        attacker.animate('SwingHeavy', wt - 0.35, { speed: 1.5, loop: false, blendFrom: 'Walk', blend: b });
+        const b = range(wt, 0.25, 0.42);
+        attacker.animate('SwingHeavy', wt - 0.25, { speed: 1.0, loop: false, blendFrom: 'Walk', blend: b });
       }
 
       // Victim swaps seamlessly from animated warrior -> two solid tumbling halves at TI
@@ -369,10 +371,10 @@ function shot5({ makeStage }) {
 
       donkey.watch(wt, {
         terrain: arena,
-        x: -0.38,
-        z: -4.3,
+        x: -0.08,
+        z: -4.5,
         lookAt: [0.25, 0.85, 0.0],
-        bodyOffsetYaw: -0.22,
+        bodyOffsetYaw: -0.20,
         reactTime: TI,
         seed: 5,
       });
@@ -391,8 +393,8 @@ function shot5({ makeStage }) {
       const s = shake(t * 2, 0.45);
       place(
         c,
-        [lerp(-0.55, 0.65, k) + imp[0] + s[0], lerp(1.05, 1.15, k) + imp[1] + s[1], lerp(4.8, 5.2, k)],
-        [0.12, 0.78, 0]
+        [lerp(-0.55, 0.65, k) + imp[0] + s[0], lerp(1.18, 1.15, k) + imp[1] + s[1], lerp(5.85, 5.5, k)],
+        [0.10, 0.82, 0]
       );
       return { dof: { focus: c.position.distanceTo(V(0.12, 0.8, 0)), aperture: 0.0016, maxblur: 0.0042 }, bloom: 0.58 };
     },
@@ -406,10 +408,10 @@ function shot6({ makeStage }) {
   scene.add(arena);
 
   const roster = [
-    { kind: 'apple', base: [-1.45, 1.4], head: 0.22, w: 'stick', gw: 'garden_axe', seed: 21 },
-    { kind: 'lemon', base: [1.45, 1.4], head: -0.22, w: 'glass_bottle', gw: 'garden_axe', seed: 22 },
-    { kind: 'pear',  base: [-1.75, -1.85], head: 0.14, w: 'hoe', gw: 'rake', seed: 23 },
-    { kind: 'plum',  base: [1.75, -1.85], head: -0.14, w: 'stick', gw: 'garden_shears', seed: 24 },
+    { kind: 'apple', base: [-1.35, 1.4], head: 0.22, w: 'stick', gw: 'garden_axe', seed: 21 },
+    { kind: 'lemon', base: [1.35, 1.4], head: -0.22, w: 'glass_bottle', gw: 'garden_axe', seed: 22 },
+    { kind: 'pear',  base: [-1.60, -1.85], head: 0.14, w: 'hoe', gw: 'rake', seed: 23 },
+    { kind: 'plum',  base: [1.60, -1.85], head: -0.14, w: 'stick', gw: 'garden_shears', seed: 24 },
   ];
   const squads = roster.map(r => {
     const sq = makeSquad(r.kind, {
@@ -421,7 +423,7 @@ function shot6({ makeStage }) {
     return { ...r, sq };
   });
 
-  const c = cam(42);
+  const c = cam(46);
   return {
     scene, camera: c,
     update(t) {
@@ -432,8 +434,8 @@ function shot6({ makeStage }) {
       const s = shake(t, 0.55);
       place(
         c,
-        [lerp(-1.1, 1.1, k) + s[0], lerp(2.55, 2.9, k) + s[1], lerp(13.2, 11.4, k)],
-        [0, 0.95, -0.2]
+        [lerp(-0.85, 0.85, k) + s[0], lerp(2.35, 2.65, k) + s[1], lerp(10.3, 9.3, k)],
+        [0, 0.92, -0.25]
       );
       return { dof: { focus: c.position.distanceTo(V(0, 0.95, -0.2)), aperture: 0.0014, maxblur: 0.004 }, bloom: 0.4 };
     },

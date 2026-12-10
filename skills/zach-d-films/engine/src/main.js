@@ -116,6 +116,12 @@ function getShot(i) {
 }
 
 window.DURATION = DURATION;
+window.__debugShotAt = (t) => {
+  let idx = SHOTS.findIndex(s => t >= s.start && t < s.end);
+  if (idx < 0) idx = SHOTS.length - 1;
+  window.renderAt(t);
+  return getShot(idx);
+};
 window.renderAt = (t) => {
   let idx = SHOTS.findIndex(s => t >= s.start && t < s.end);
   if (idx < 0) idx = SHOTS.length - 1;

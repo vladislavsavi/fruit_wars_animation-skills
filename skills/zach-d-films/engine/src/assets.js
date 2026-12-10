@@ -258,12 +258,28 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
   const size = finalBox.getSize(new THREE.Vector3());
   const baseModelPos = model.position.clone();
 
-  // Fallback anchor + real bone lookup for weapons
+  // Fallback anchor + real bone lookup + authored weapon sockets (raw Hand bone space)
   const handR = model.getObjectByName('Hand_R');
   const handL = model.getObjectByName('Hand_L');
+  const socketR = new THREE.Group();
+  socketR.name = 'WeaponSocket_R';
+  socketR.position.set(-0.034, 0.095, 0.010);
+  socketR.rotation.set(Math.PI / 2 + 0.34, 0, 0);
+  if (handR) handR.add(socketR);
+
+  const socketL = new THREE.Group();
+  socketL.name = 'WeaponSocket_L';
+  socketL.position.set(0.034, 0.095, 0.010);
+  socketL.rotation.set(Math.PI / 2 + 0.34, 0, 0);
+  if (handL) handL.add(socketL);
+
   const weaponSlot = new THREE.Group();
   weaponSlot.position.set(-size.x * 0.45, size.y * 0.30, size.z * 0.16);
   body.add(weaponSlot);
+
+  root.userData.isWarrior = true;
+  root.userData.warriorKind = kind;
+  root.userData.warriorHeight = height;
 
   // Invisible hit proxy sphere centered on the fruit torso for rippleOverlay & raycasting
   const hitRadius = Math.max(0.28, Math.min(size.x, size.y) * 0.36);
@@ -302,7 +318,14 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
       act.time = sampleTime(clip, time);
     }
     mixer.update(0);
+    // Keep posed feet strictly >= y = 0.000 so crouches/lunges/hops never sink soles into the floor
+    model.position.y = baseModelPos.y;
     body.updateMatrixWorld(true);
+    const curFootMinY = computeFootMinY(model);
+    if (curFootMinY < 0) {
+      model.position.y = baseModelPos.y - curFootMinY;
+      body.updateMatrixWorld(true);
+    }
   }
 
   function setPose({ y = 0, rotY = 0, leanX = 0, leanZ = 0, squash = 1, breath = 0 } = {}) {
@@ -314,7 +337,7 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
   }
 
   function attachWeapon(weaponObj, posOrOpts = {}, rotArg = null) {
-    let hand = 'R', pos = [0, 0.04, 0.02], rot = [2.55, 0.10, -0.25];
+    let hand = 'R', pos = [0, 0, 0], rot = [0, 0, 0];
     if (Array.isArray(posOrOpts)) {
       pos = posOrOpts;
       if (Array.isArray(rotArg)) rot = rotArg;
@@ -324,17 +347,19 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
       if (posOrOpts.rot) rot = posOrOpts.rot;
     }
     const bone = hand === 'L' ? handL : handR;
+    const sock = hand === 'L' ? socketL : socketR;
     if (bone) {
-      const inv = 1 / scale;
-      weaponObj.scale.setScalar(inv);
-      weaponObj.position.set(pos[0] * inv, pos[1] * inv, pos[2] * inv);
+      const s = weaponObj.userData?.isAuthoredScale ? 1 : (1 / scale);
+      weaponObj.scale.setScalar(s);
+      weaponObj.position.set(pos[0], pos[1], pos[2]);
       weaponObj.rotation.set(...rot);
-      bone.add(weaponObj);
+      sock.add(weaponObj);
     } else {
       weaponObj.position.set(...pos);
       weaponObj.rotation.set(...rot);
       weaponSlot.add(weaponObj);
     }
+    weaponObj.userData.attachedHand = hand;
     return weaponObj;
   }
 
@@ -352,7 +377,7 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
   return {
     root, body, model, size, scale, baseModelPos,
     clips: Object.keys(clips), mixer,
-    weaponSlot, hitMesh,
+    handR, handL, socketR, socketL, weaponSlot, hitMesh,
     animate, setPose, attachWeapon, placeOn, getHitMesh,
   };
 }
@@ -486,11 +511,18 @@ export function makeHalvedFruit(kind = 'apple', variant = 1, { height = 1.45 } =
   return { root, model, pivots, parts: topHalves, setPhysics, setSplit };
 }
 
-export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.45, weapon = null } = {}) {
+export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.45, weapon = null, weaponScale = 1.0 } = {}) {
   const root = new THREE.Group();
   const intact = makeFruitWarrior(kind, { height });
+  let heldWeapon = null;
+  let droppedWeapon = null;
   if (weapon) {
-    intact.attachWeapon(makeWeapon(weapon, { length: height * 0.72 }));
+    heldWeapon = makeWeapon(weapon, { scale: weaponScale });
+    intact.attachWeapon(heldWeapon);
+    droppedWeapon = makeWeapon(weapon, { scale: weaponScale });
+    droppedWeapon.scale.setScalar(intact.scale);
+    droppedWeapon.visible = false;
+    root.add(droppedWeapon);
   }
   const halved = makeHalvedFruit(kind, variant, { height });
   halved.root.visible = false;
@@ -508,6 +540,7 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
     if (t < tImpact) {
       intact.root.visible = true;
       halved.root.visible = false;
+      if (droppedWeapon) droppedWeapon.visible = false;
       if (t >= tImpact - hitPreLead && intact.clips.includes(hitClip)) {
         const b = Math.min(1, (t - (tImpact - hitPreLead)) / hitPreLead);
         intact.animate(hitClip, t - (tImpact - hitPreLead), { speed: 1.1, loop: false, blendFrom: preClip, blend: b });
@@ -515,9 +548,34 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
         intact.animate(preClip, t, { speed: 1.2, loop: true });
       }
     } else {
+      const dt = Math.max(0, t - tImpact);
+      if (droppedWeapon && heldWeapon) {
+        if (intact.clips.includes(hitClip)) {
+          intact.animate(hitClip, hitPreLead, { speed: 1.1, loop: false });
+        } else {
+          intact.animate(preClip, tImpact, { speed: 1.2, loop: true });
+        }
+        root.updateMatrixWorld(true);
+        const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+        const localMat = new THREE.Matrix4().multiplyMatrices(invRoot, heldWeapon.matrixWorld);
+        const startPos = new THREE.Vector3();
+        const startQuat = new THREE.Quaternion();
+        const startScale = new THREE.Vector3();
+        localMat.decompose(startPos, startQuat, startScale);
+
+        droppedWeapon.visible = true;
+        const wyRaw = startPos.y + 0.95 * dt - 0.5 * 7.5 * dt * dt;
+        const minWy = 0.04;
+        const wy = wyRaw < minWy
+          ? minWy + Math.max(0, (minWy - wyRaw) * 0.24 - 0.02) * Math.exp(-dt * 2.5)
+          : wyRaw;
+        droppedWeapon.position.set(startPos.x + 0.85 * dt, wy, startPos.z + 0.35 * dt);
+        const tumble = new THREE.Quaternion().setFromEuler(new THREE.Euler(dt * 3.2, dt * 1.4, -dt * 4.1));
+        droppedWeapon.quaternion.copy(startQuat).premultiply(tumble);
+      }
       intact.root.visible = false;
       halved.root.visible = true;
-      halved.setPhysics(t - tImpact, { speed, upSpeed, gravity, spin, floorY: 0 });
+      halved.setPhysics(dt, { speed, upSpeed, gravity, spin, floorY: 0 });
     }
   }
 
@@ -528,17 +586,32 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
     return root;
   }
 
-  return { root, intact, halved, updateSlice, placeOn, getHitMesh: intact.getHitMesh };
+  return { root, intact, halved, droppedWeapon, updateSlice, placeOn, getHitMesh: intact.getHitMesh };
 }
 
-export function makeWeapon(kind = 'garden_axe', { length = 1.0 } = {}) {
-  const { root, size } = cloneModel(kind, { targetMaxDim: length, ground: false, centerXZ: true });
-  const b = new THREE.Box3().setFromObject(root);
-  root.children[0].position.y -= b.min.y;
+export function makeWeapon(kind = 'garden_axe', { scale = 1.0, length = null } = {}) {
+  const { root, model } = cloneModel(kind, { ground: false, centerXZ: false });
+  model.position.set(0, 0, 0);
+  model.scale.setScalar(1);
   root.updateMatrixWorld(true);
-  const b2 = new THREE.Box3().setFromObject(root);
+
+  const rawBox = computeVisualBox(model);
+  const rawSize = rawBox.getSize(new THREE.Vector3());
+  const rawMaxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
+  if (length != null && rawMaxDim > 1e-4) {
+    model.scale.setScalar((length / rawMaxDim) * scale);
+    root.userData.isAuthoredScale = false;
+  } else {
+    model.scale.setScalar(scale);
+    root.userData.isAuthoredScale = true;
+    root.userData.authoredScale = scale;
+  }
+  root.updateMatrixWorld(true);
+  const b2 = computeVisualBox(root);
   root.tip = new THREE.Vector3(0, b2.max.y, 0);
-  root.size = size;
+  root.size = b2.getSize(new THREE.Vector3());
+  root.userData.isWeapon = true;
+  root.userData.weaponKind = kind;
   return root;
 }
 
@@ -616,7 +689,8 @@ export function makeSquad(kind = 'apple', {
     const gz = count > 0 ? spacing * 0.85 : 0;
     general.root.position.set(0, 0, gz);
     const gw = generalWeapon || weapon;
-    if (gw) general.attachWeapon(makeWeapon(gw, { length: generalHeight * 0.74 }));
+    const gwScale = (gw === 'rake' || gw === 'hoe') && generalHeight < 1.0 ? 0.85 : 1.05;
+    if (gw) general.attachWeapon(makeWeapon(gw, { scale: gwScale }));
     root.add(general.root);
     members.push({ w: general, localX: 0, localZ: gz, phase: 0, isGeneral: true });
   }
@@ -633,7 +707,8 @@ export function makeSquad(kind = 'apple', {
 
     const s = makeFruitWarrior(kind, { height: soldierHeight });
     s.root.position.set(x, 0, z);
-    if (weapon) s.attachWeapon(makeWeapon(weapon, { length: soldierHeight * 0.70 }));
+    const swScale = (weapon === 'hoe' || weapon === 'rake') ? 0.86 : 0.96;
+    if (weapon) s.attachWeapon(makeWeapon(weapon, { scale: swScale }));
     root.add(s.root);
     soldiers.push(s);
     members.push({ w: s, localX: x, localZ: z, phase: ((i * 37 + seed * 13) % 100) / 100 * 1.4, isGeneral: false });
