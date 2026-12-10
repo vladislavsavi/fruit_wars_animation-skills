@@ -9,6 +9,7 @@ import {
   makeHalvedFruit,
   makeSliceableWarrior,
   makeWeapon,
+  makeGear,
   makeArena,
   makeGardenProp,
   makeTree,
@@ -26,6 +27,7 @@ export {
   makeHalvedFruit,
   makeSliceableWarrior,
   makeWeapon,
+  makeGear,
   makeArena,
   makeGardenProp,
   makeTree,
@@ -55,6 +57,9 @@ export const clayPot = (opts) => makeGardenProp('clay_pot', opts);
 export const compostCrate = (opts) => makeGardenProp('compost_crate', opts);
 export const gardenBucket = (opts) => makeGardenProp('garden_bucket', opts);
 export const gardenHose = (opts) => makeGardenProp('garden_hose', opts);
+export const scarecrow = (opts) => makeGardenProp('scarecrow', opts);
+export const gardenWell = (opts) => makeGardenProp('garden_well', opts);
+export const beehive = (opts) => makeGardenProp('beehive', opts);
 
 // ---------- effects ----------
 let _glow;

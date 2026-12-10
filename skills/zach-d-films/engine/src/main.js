@@ -7,6 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as shotsMod from './shots.js';
 import { preloadAssets } from './assets.js';
+import { glowTexture, rng } from './textures.js';
 const { SHOTS, CAPTIONS, DURATION, FADES } = shotsMod;
 const REQUIRED_ASSETS = shotsMod.REQUIRED_ASSETS ?? null;
 
@@ -88,7 +89,56 @@ function buildSkyClouds() {
   return clouds;
 }
 
-export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.4, clouds = true } = {}) {
+function buildGoldenPollen() {
+  const count = 50;
+  const r = rng(407);
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const motes = [];
+  for (let i = 0; i < count; i++) {
+    motes.push({
+      bx: -9 + r() * 18,
+      by: 0.35 + r() * 3.85,
+      bz: -9 + r() * 15,
+      vx: (r() - 0.5) * 0.28,
+      vy: (r() - 0.5) * 0.14,
+      vz: (r() - 0.5) * 0.22,
+      ph: r() * Math.PI * 2,
+      sp: 0.4 + r() * 0.7,
+    });
+  }
+  const mat = new THREE.PointsMaterial({
+    size: 0.075,
+    map: glowTexture(),
+    color: 0xffe899,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    opacity: 0.54,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.userData.ignoreSurface = true;
+  pts.userData.ignoreBounds = true;
+  pts.update = (t) => {
+    for (let i = 0; i < count; i++) {
+      const m = motes[i];
+      const rx = ((m.bx + m.vx * t + Math.sin(t * m.sp + m.ph) * 0.45 + 9) % 18 + 18) % 18 - 9;
+      const ry = 0.35 + (((m.by - 0.35 + m.vy * t + Math.sin(t * m.sp * 1.3 + m.ph) * 0.28) % 3.85 + 3.85) % 3.85);
+      const rz = ((m.bz + m.vz * t + Math.cos(t * m.sp * 0.9 + m.ph) * 0.45 + 9) % 15 + 15) % 15 - 9;
+      pos[i * 3] = rx;
+      pos[i * 3 + 1] = ry;
+      pos[i * 3 + 2] = rz;
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
+  pts.update(0);
+  return pts;
+}
+
+export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.4, clouds = true, pollen = true } = {}) {
   const scene = new THREE.Scene();
   scene.environment = envTex;
   scene.environmentIntensity = 1.05;
@@ -99,6 +149,11 @@ export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.4, clou
     const cloudGrp = buildSkyClouds();
     scene.add(cloudGrp);
     scene.userData.clouds = cloudGrp;
+  }
+  if (pollen) {
+    const pollenPts = buildGoldenPollen();
+    scene.add(pollenPts);
+    scene.userData.pollen = pollenPts;
   }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x1a3a66, opacity: 0.26 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.025; ground.receiveShadow = true; scene.add(ground);
@@ -164,6 +219,13 @@ window.renderAt = (t) => {
   const shot = getShot(idx);
   const lt = t - def.start;
   const r = shot.update(lt, t) || {};
+  if (shot.scene.userData.clouds) {
+    shot.scene.userData.clouds.position.x = Math.sin(t * 0.12) * 0.8 + t * 0.10;
+  }
+  shot.scene.userData.pollen?.update(t);
+  for (const ch of shot.scene.children) {
+    ch.updateEnv?.(t);
+  }
   const cam = shot.camera;
   cam.aspect = W / H; cam.updateProjectionMatrix();
   shot.scene.userData.sky.position.copy(cam.position);

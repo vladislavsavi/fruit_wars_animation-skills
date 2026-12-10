@@ -46,6 +46,18 @@ export const MODEL_MANIFEST = {
   garden_hose: './assets/models/props/garden_hose.glb',
   clay_pot: './assets/models/props/clay_pot.glb',
   compost_crate: './assets/models/props/compost_crate.glb',
+  scarecrow: './assets/models/props/scarecrow.glb',
+  garden_well: './assets/models/props/garden_well.glb',
+  beehive: './assets/models/props/beehive.glb',
+
+  // 7 Gear (Helmets, Shields & Donkey Hat)
+  helm_apple: './assets/models/gear/helm_apple.glb',
+  helm_lemon: './assets/models/gear/helm_lemon.glb',
+  helm_pear: './assets/models/gear/helm_pear.glb',
+  helm_plum: './assets/models/gear/helm_plum.glb',
+  shield_wood: './assets/models/gear/shield_wood.glb',
+  shield_potlid: './assets/models/gear/shield_potlid.glb',
+  hat_donkey: './assets/models/gear/hat_donkey.glb',
 
   // 4 Trees
   apple_tree: './assets/models/environment/apple_tree.glb',
@@ -59,9 +71,16 @@ const _cache = new Map();
 const _downRay = new THREE.Raycaster();
 const _downDir = new THREE.Vector3(0, -1, 0);
 const _downOrigin = new THREE.Vector3();
+let _warriorCounter = 0;
 
 function resolveUrl(keyOrPath) {
   return MODEL_MANIFEST[keyOrPath] || keyOrPath;
+}
+
+function isAssetLoaded(keyOrPath) {
+  const url = resolveUrl(keyOrPath);
+  const gltf = _cache.get(url);
+  return Boolean(gltf && typeof gltf.then !== 'function');
 }
 
 export async function preloadAssets(keys = null) {
@@ -214,7 +233,7 @@ export function cloneModel(keyOrPath, {
   return { root, model, size: finalSize, box: finalBox, scale, offset: model.position.clone(), animations: gltf.animations || [] };
 }
 
-export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
+export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = null } = {}) {
   const gltf = getGltf(kind);
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -277,7 +296,58 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
   const bodyRadius = Math.max(bodySize.x, bodySize.z) * 0.5;
   const fullRadius = Math.max(size.x, size.z) * 0.5;
 
-  // Fallback anchor + real bone lookup + authored weapon sockets (raw Hand bone space)
+  // Locate Body bone + body/eyebrow meshes for crown cross-section & face pivots
+  const bodyBone = model.getObjectByName('Body');
+  const crownFrame = bodyBone || body;
+  let browTopY = -Infinity;
+  let bodyTopY = -Infinity;
+  const bodyMeshes = [];
+  const tmpV = new THREE.Vector3();
+
+  model.traverse(c => {
+    if (!c.isMesh) return;
+    const low = c.name.toLowerCase();
+    if (low.includes('eyebrow') && c.geometry?.attributes?.position) {
+      const posAttr = c.geometry.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(c.matrixWorld);
+        crownFrame.worldToLocal(tmpV);
+        if (tmpV.y > browTopY) browTopY = tmpV.y;
+      }
+    } else if (low.includes('body') && !low.includes('mouth') && c.geometry?.attributes?.position) {
+      bodyMeshes.push(c);
+      const posAttr = c.geometry.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(c.matrixWorld);
+        crownFrame.worldToLocal(tmpV);
+        if (tmpV.y > bodyTopY) bodyTopY = tmpV.y;
+      }
+    }
+  });
+
+  if (!Number.isFinite(browTopY)) browTopY = 0.30;
+  if (!Number.isFinite(bodyTopY)) bodyTopY = browTopY + 0.35;
+  const crownY = browTopY + Math.max(0.04, (bodyTopY - browTopY) * 0.26);
+  let sliceHalfWidthX = 0;
+  for (const bm of bodyMeshes) {
+    const posAttr = bm.geometry.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(bm.matrixWorld);
+      crownFrame.worldToLocal(tmpV);
+      if (Math.abs(tmpV.y - crownY) <= 0.07) {
+        const ax = Math.abs(tmpV.x);
+        if (ax > sliceHalfWidthX) sliceHalfWidthX = ax;
+      }
+    }
+  }
+  if (sliceHalfWidthX <= 1e-4) sliceHalfWidthX = 0.46;
+
+  const crownSocket = new THREE.Group();
+  crownSocket.name = 'CrownSocket';
+  crownSocket.position.set(0, crownY, 0);
+  crownFrame.add(crownSocket);
+
+  // Fallback anchor + real bone lookup + authored weapon & shield sockets (raw Hand bone space)
   const handR = model.getObjectByName('Hand_R');
   const handL = model.getObjectByName('Hand_L');
   const socketR = new THREE.Group();
@@ -292,16 +362,100 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
   socketL.rotation.set(Math.PI / 2 + 0.34, 0, 0);
   if (handL) handL.add(socketL);
 
+  const shieldSocket = new THREE.Group();
+  shieldSocket.name = 'ShieldSocket_L';
+  if (handL) {
+    handL.updateMatrixWorld(true);
+    const hw = new THREE.Vector3();
+    const bw = new THREE.Vector3();
+    handL.getWorldPosition(hw);
+    crownFrame.getWorldPosition(bw);
+    const outWorld = new THREE.Vector3(hw.x - bw.x, 0, (hw.z - bw.z) * 0.4);
+    if (outWorld.lengthSq() < 1e-5) outWorld.set(1, 0, 0.2);
+    outWorld.normalize();
+    const upWorld = new THREE.Vector3(0, 1, 0);
+    const rightWorld = new THREE.Vector3().crossVectors(upWorld, outWorld).normalize();
+    const trueUp = new THREE.Vector3().crossVectors(outWorld, rightWorld).normalize();
+    const basisMat = new THREE.Matrix4().makeBasis(rightWorld, trueUp, outWorld);
+    const qWorld = new THREE.Quaternion().setFromRotationMatrix(basisMat);
+    const qHand = new THREE.Quaternion();
+    handL.getWorldQuaternion(qHand);
+    shieldSocket.position.set(-0.08, 0.05, 0.06);
+    shieldSocket.quaternion.copy(qHand.invert().multiply(qWorld));
+    handL.add(shieldSocket);
+  } else {
+    shieldSocket.position.set(size.x * 0.48, size.y * 0.34, size.z * 0.14);
+    shieldSocket.rotation.set(0, Math.PI / 2, 0);
+    body.add(shieldSocket);
+  }
+
   const weaponSlot = new THREE.Group();
   weaponSlot.position.set(-size.x * 0.45, size.y * 0.30, size.z * 0.16);
   body.add(weaponSlot);
 
+  // Build centered face-rig pivots AFTER model scale & grounding are applied
+  function wrapFacePivot(mesh) {
+    if (!mesh || !mesh.parent || !mesh.geometry) return null;
+    const parent = mesh.parent;
+    mesh.updateMatrixWorld(true);
+    mesh.geometry.computeBoundingBox();
+    const bb = mesh.geometry.boundingBox;
+    if (!bb) return null;
+    const worldCenter = bb.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+    const parentLocal = parent.worldToLocal(worldCenter.clone());
+    const sizeVec = bb.getSize(new THREE.Vector3());
+    const pivot = new THREE.Group();
+    pivot.name = `${mesh.name}_Pivot`;
+    pivot.position.copy(parentLocal);
+    parent.add(pivot);
+    pivot.attach(mesh);
+    return {
+      mesh,
+      pivot,
+      basePos: pivot.position.clone(),
+      size: sizeVec,
+    };
+  }
+
+  const rawFaceNodes = {};
+  model.traverse(c => {
+    const low = c.name.toLowerCase();
+    if (/eyebrow_l$/.test(low)) rawFaceNodes.eyebrowL = c;
+    else if (/eyebrow_r$/.test(low)) rawFaceNodes.eyebrowR = c;
+    else if (/eyelidupper_l$/.test(low)) rawFaceNodes.eyelidUpperL = c;
+    else if (/eyelidupper_r$/.test(low)) rawFaceNodes.eyelidUpperR = c;
+    else if (/eyelidlower_l$/.test(low)) rawFaceNodes.eyelidLowerL = c;
+    else if (/eyelidlower_r$/.test(low)) rawFaceNodes.eyelidLowerR = c;
+    else if (/pupil_l$/.test(low)) rawFaceNodes.pupilL = c;
+    else if (/pupil_r$/.test(low)) rawFaceNodes.pupilR = c;
+    else if (/eyehighlight_l$/.test(low)) rawFaceNodes.highlightL = c;
+    else if (/eyehighlight_r$/.test(low)) rawFaceNodes.highlightR = c;
+  });
+
+  const facePivots = {
+    eyebrowL: wrapFacePivot(rawFaceNodes.eyebrowL),
+    eyebrowR: wrapFacePivot(rawFaceNodes.eyebrowR),
+    eyelidUpperL: wrapFacePivot(rawFaceNodes.eyelidUpperL),
+    eyelidUpperR: wrapFacePivot(rawFaceNodes.eyelidUpperR),
+    eyelidLowerL: wrapFacePivot(rawFaceNodes.eyelidLowerL),
+    eyelidLowerR: wrapFacePivot(rawFaceNodes.eyelidLowerR),
+    pupilL: rawFaceNodes.pupilL ? { node: rawFaceNodes.pupilL, basePos: rawFaceNodes.pupilL.position.clone() } : null,
+    pupilR: rawFaceNodes.pupilR ? { node: rawFaceNodes.pupilR, basePos: rawFaceNodes.pupilR.position.clone() } : null,
+    highlightL: rawFaceNodes.highlightL ? { node: rawFaceNodes.highlightL, basePos: rawFaceNodes.highlightL.position.clone() } : null,
+    highlightR: rawFaceNodes.highlightR ? { node: rawFaceNodes.highlightR, basePos: rawFaceNodes.highlightR.position.clone() } : null,
+  };
+
+  const defaultBlinkSeed = blinkSeed ?? (++_warriorCounter * 1.37);
   root.userData.isWarrior = true;
   root.userData.warriorKind = kind;
   root.userData.warriorHeight = height;
   root.userData.bodyRadius = bodyRadius;
   root.userData.fullRadius = fullRadius;
   root.userData.collisionRadius = bodyRadius;
+  root.userData.blinkSeed = defaultBlinkSeed;
+  root.userData.hasFaceRig = Boolean(
+    facePivots.eyebrowL || facePivots.eyebrowR || facePivots.eyelidUpperL || facePivots.eyelidUpperR
+  );
 
   // Invisible hit proxy sphere centered on the fruit torso for rippleOverlay & raycasting
   const hitRadius = Math.max(0.28, Math.min(size.x, size.y) * 0.36);
@@ -315,6 +469,72 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
   hitMesh.userData.ignoreSurface = true;
   hitMesh.userData.ignoreBounds = true;
   body.add(hitMesh);
+
+  function updateFace(t, { mood = 'neutral', blinkSeed: seedArg = null, lookX = 0, lookY = 0 } = {}) {
+    const seedVal = seedArg ?? root.userData.blinkSeed ?? defaultBlinkSeed;
+    const blink = Math.pow(Math.max(0, Math.sin(t * 1.18 + seedVal * 2.37)), 28);
+
+    let angleL = 0.02 + Math.sin(t * 1.4 + seedVal) * 0.025;
+    let angleR = angleL;
+    let liftL = Math.sin(t * 1.4 + seedVal) * 0.003;
+    let liftR = liftL;
+    let squintU = 0.02;
+    let squintL = 0.02;
+    let blinkScale = 1.0;
+
+    if (mood === 'fierce' || mood === 'charge') {
+      angleL = angleR = 0.24 + Math.sin(t * 3.1 + seedVal) * 0.03;
+      liftL = liftR = -0.016;
+      squintU = 0.14;
+      squintL = 0.12;
+    } else if (mood === 'shock' || mood === 'hit') {
+      angleL = angleR = -0.52 - Math.sin(t * 6.0 + seedVal) * 0.04;
+      liftL = liftR = 0.042;
+      squintU = -0.18;
+      squintL = -0.10;
+      blinkScale = 0.35;
+    } else if (mood === 'rally' || mood === 'proud') {
+      angleL = angleR = -0.14 + Math.sin(t * 2.6 + seedVal) * 0.04;
+      liftL = liftR = 0.014 + Math.sin(t * 2.6 + seedVal) * 0.005;
+      squintU = 0.01;
+      squintL = 0.03;
+    } else if (mood === 'smirk') {
+      angleL = -0.34;
+      angleR = 0.18;
+      liftL = 0.024;
+      liftR = -0.008;
+      squintU = 0.06;
+      squintL = 0.10;
+    }
+
+    const effBlink = blink * blinkScale;
+    const applyBrow = (brow, angle, lift) => {
+      if (!brow) return;
+      const signToCenter = Math.sign(brow.basePos.x) || 1;
+      brow.pivot.rotation.set(0, 0, signToCenter * angle);
+      brow.pivot.position.y = brow.basePos.y + lift;
+    };
+    applyBrow(facePivots.eyebrowL, angleL, liftL);
+    applyBrow(facePivots.eyebrowR, angleR, liftR);
+
+    const upperShift = Math.min(0.68, 0.55 * effBlink + squintU);
+    const lowerShift = Math.min(0.36, 0.25 * effBlink + squintL);
+    for (const u of [facePivots.eyelidUpperL, facePivots.eyelidUpperR]) {
+      if (u) u.pivot.position.y = u.basePos.y - u.size.y * upperShift;
+    }
+    for (const l of [facePivots.eyelidLowerL, facePivots.eyelidLowerR]) {
+      if (l) l.pivot.position.y = l.basePos.y + l.size.y * lowerShift;
+    }
+
+    const gx = THREE.MathUtils.clamp(lookX, -1, 1) * 0.018;
+    const gy = THREE.MathUtils.clamp(lookY, -1, 1) * 0.018;
+    for (const p of [facePivots.pupilL, facePivots.pupilR, facePivots.highlightL, facePivots.highlightR]) {
+      if (p) {
+        p.node.position.x = p.basePos.x + gx;
+        p.node.position.y = p.basePos.y + gy;
+      }
+    }
+  }
 
   function animate(clipName = 'Idle', time = 0, { speed = 1, loop = true, blendFrom = null, blend = 0 } = {}) {
     const clip = clips[clipName] || clips.Idle;
@@ -348,6 +568,12 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
       model.position.y = baseModelPos.y - curFootMinY;
       body.updateMatrixWorld(true);
     }
+
+    let autoMood = 'march';
+    if (/^(Swing|SwingHeavy|Shove)/i.test(clipName)) autoMood = 'fierce';
+    else if (/^(Hit|Flail|Knockdown|Death)/i.test(clipName)) autoMood = 'shock';
+    else if (/^(Jump|Hop)/i.test(clipName)) autoMood = 'rally';
+    updateFace(time, { mood: autoMood, blinkSeed: root.userData.blinkSeed });
   }
 
   function setPose({ y = 0, rotY = 0, leanX = 0, leanZ = 0, squash = 1, breath = 0 } = {}) {
@@ -385,6 +611,56 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
     return weaponObj;
   }
 
+  function attachCrown(gearOrKey, { scale: gearScale = 1.0, pos = [0, 0, 0], rot = [0, 0, 0] } = {}) {
+    let g = gearOrKey;
+    if (typeof gearOrKey === 'string') {
+      if (!isAssetLoaded(gearOrKey)) return null;
+      g = makeGear(gearOrKey);
+    }
+    if (!g) return null;
+    g.updateMatrixWorld(true);
+    const gBox = new THREE.Box3().setFromObject(g);
+    const helmWidthX = Math.max(1e-4, gBox.max.x - gBox.min.x);
+    const s = ((sliceHalfWidthX * 2 * 1.06) / helmWidthX) * gearScale;
+    g.scale.setScalar(s);
+    g.position.set(pos[0], pos[1], pos[2]);
+    g.rotation.set(rot[0], rot[1], rot[2]);
+    crownSocket.add(g);
+    g.traverse(m => {
+      if (m.isMesh) {
+        m.userData.ignoreBounds = true;
+        m.userData.ignoreSurface = true;
+      }
+    });
+    g.userData.isGear = true;
+    g.userData.isWeapon = false;
+    return g;
+  }
+
+  function attachShield(gearOrKey, { scale: gearScale = 1.0, pos = [0, 0, 0], rot = [0, 0, 0] } = {}) {
+    let g = gearOrKey;
+    if (typeof gearOrKey === 'string') {
+      if (!isAssetLoaded(gearOrKey)) return null;
+      g = makeGear(gearOrKey);
+    }
+    if (!g) return null;
+    const s = handL ? (g.userData?.isAuthoredScale ? gearScale : (gearScale / scale)) : gearScale;
+    g.scale.setScalar(s);
+    g.position.set(pos[0], pos[1], pos[2]);
+    g.rotation.set(rot[0], rot[1], rot[2]);
+    shieldSocket.add(g);
+    g.traverse(m => {
+      if (m.isMesh) {
+        m.userData.ignoreBounds = true;
+        m.userData.ignoreSurface = true;
+      }
+    });
+    g.userData.isGear = true;
+    g.userData.isShield = true;
+    g.userData.isWeapon = false;
+    return g;
+  }
+
   function placeOn(terrain, x, z, rotY = null, extraY = 0) {
     const y = terrain ? surfaceY(terrain, x, z, 0) : 0;
     root.position.set(x, y + extraY, z);
@@ -400,8 +676,8 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
     root, body, model, size, scale, baseModelPos,
     bodyRadius, fullRadius,
     clips: Object.keys(clips), mixer,
-    handR, handL, socketR, socketL, weaponSlot, hitMesh,
-    animate, setPose, attachWeapon, placeOn, getHitMesh,
+    handR, handL, socketR, socketL, crownSocket, shieldSocket, weaponSlot, hitMesh, facePivots,
+    animate, setPose, updateFace, attachWeapon, attachCrown, attachShield, placeOn, getHitMesh,
   };
 }
 
@@ -622,7 +898,47 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
     root, intact, halved, droppedWeapon,
     bodyRadius: intact.bodyRadius, fullRadius: intact.fullRadius,
     updateSlice, placeOn, getHitMesh: intact.getHitMesh,
+    attachCrown: intact.attachCrown,
+    attachShield: intact.attachShield,
+    updateFace: intact.updateFace,
   };
+}
+
+export function makeGear(kind = 'helm_apple', { scale = 1.0, width = null } = {}) {
+  const { root, model } = cloneModel(kind, { ground: false, centerXZ: false, castShadow: true, receiveShadow: true });
+  model.position.set(0, 0, 0);
+  model.scale.setScalar(1);
+  root.updateMatrixWorld(true);
+
+  const rawBox = computeVisualBox(model);
+  const rawSize = rawBox.getSize(new THREE.Vector3());
+  if (width != null && rawSize.x > 1e-4) {
+    model.scale.setScalar((width / rawSize.x) * scale);
+    root.userData.isAuthoredScale = false;
+  } else {
+    model.scale.setScalar(scale);
+    root.userData.isAuthoredScale = true;
+    root.userData.authoredScale = scale;
+  }
+  root.updateMatrixWorld(true);
+
+  const b2 = computeVisualBox(root);
+  root.size = b2.getSize(new THREE.Vector3());
+
+  root.traverse(m => {
+    if (m.isMesh) {
+      m.userData.ignoreBounds = true;
+      m.userData.ignoreSurface = true;
+    }
+  });
+
+  root.userData.isGear = true;
+  root.userData.gearKind = kind;
+  root.userData.isWeapon = false;
+  if (kind.startsWith('shield_')) {
+    root.userData.isShield = true;
+  }
+  return root;
 }
 
 export function makeWeapon(kind = 'garden_axe', { scale = 1.0, length = null } = {}) {
@@ -653,6 +969,7 @@ export function makeWeapon(kind = 'garden_axe', { scale = 1.0, length = null } =
 
 export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {}) {
   const { root, model, size } = cloneModel(kind, { targetWidth, ground: false, centerXZ: true, castShadow: false, receiveShadow: true });
+  const windUniforms = [];
   model.traverse(c => {
     if (!c.isMesh) return;
     c.receiveShadow = true;
@@ -660,6 +977,32 @@ export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {})
     const mats = Array.isArray(c.material) ? c.material : [c.material];
     const isGlass = mats.some(m => m && (m.transparent || /glass/i.test(m.name)));
     c.castShadow = !isFloorLike && !isGlass;
+
+    if (/swayflora/i.test(c.name) || /swayflora/i.test(c.parent?.name || '')) {
+      for (const m of mats) {
+        if (!m) continue;
+        const u = { value: 0 };
+        windUniforms.push(u);
+        const prevCompile = m.onBeforeCompile;
+        m.customProgramCacheKey = () => 'swayflora-wind-v1';
+        m.onBeforeCompile = (shader, renderer) => {
+          if (prevCompile) prevCompile.call(m, shader, renderer);
+          shader.uniforms.uWindTime = u;
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform float uWindTime;')
+            .replace(
+              '#include <begin_vertex>',
+              [
+                '#include <begin_vertex>',
+                'float hWind = clamp(position.y, 0.0, 2.6);',
+                'float wPhase = position.x * 0.45 + position.z * 0.37;',
+                'transformed.x += sin(uWindTime * 2.2 + wPhase) * 0.045 * hWind;',
+                'transformed.z += cos(uWindTime * 1.85 + wPhase * 1.15) * 0.036 * hWind;',
+              ].join('\n')
+            );
+        };
+      }
+    }
   });
   // Shift vertically so the walkable floor center at (0, 0) is strictly at y = 0.000
   const floorAtCenter = surfaceY(root, 0, 0, 0);
@@ -669,6 +1012,9 @@ export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {})
   root.userData.arenaKind = kind;
   root.size = size;
   root.surfaceY = (x, z) => surfaceY(root, x, z, 0);
+  root.updateEnv = (t) => {
+    for (const u of windUniforms) u.value = t;
+  };
   return root;
 }
 
@@ -691,6 +1037,55 @@ export function makeGardenProp(kind = 'clay_pot', { height = null, scale = 1.0 }
   const size = finalBox.getSize(new THREE.Vector3());
   const bodyRadius = Math.max(size.x, size.z) * 0.45;
   const fullRadius = Math.max(size.x, size.z) * 0.50;
+
+  const beeUniforms = [];
+  const beesObj = model.getObjectByName('BeehiveBees');
+  const beeBasePos = beesObj ? beesObj.position.clone() : null;
+  const beeBaseRotY = beesObj ? beesObj.rotation.y : 0;
+  model.traverse(c => {
+    if (!c.isMesh) return;
+    if (/beehivebees/i.test(c.name) || /beehivebees/i.test(c.parent?.name || '')) {
+      c.userData.ignoreSurface = true;
+      const mats = Array.isArray(c.material) ? c.material : [c.material];
+      for (const m of mats) {
+        if (!m) continue;
+        const u = { value: 0 };
+        beeUniforms.push(u);
+        const prevCompile = m.onBeforeCompile;
+        m.customProgramCacheKey = () => 'beehive-buzz-v1';
+        m.onBeforeCompile = (shader, renderer) => {
+          if (prevCompile) prevCompile.call(m, shader, renderer);
+          shader.uniforms.uWindTime = u;
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform float uWindTime;')
+            .replace(
+              '#include <begin_vertex>',
+              [
+                '#include <begin_vertex>',
+                'float bPhase = position.x * 19.0 + position.y * 23.0 + position.z * 17.0;',
+                'transformed.x += sin(uWindTime * 13.0 + bPhase) * 0.014;',
+                'transformed.y += cos(uWindTime * 16.5 + bPhase * 1.3) * 0.016;',
+                'transformed.z += sin(uWindTime * 11.5 + bPhase * 0.7) * 0.012;',
+              ].join('\n')
+            );
+        };
+      }
+    }
+  });
+  if (beesObj || beeUniforms.length > 0) {
+    root.updateEnv = (t) => {
+      for (const u of beeUniforms) u.value = t;
+      if (beesObj && beeBasePos) {
+        beesObj.rotation.y = beeBaseRotY + Math.sin(t * 1.55) * 0.30;
+        beesObj.position.set(
+          beeBasePos.x + Math.sin(t * 3.4) * 0.025,
+          beeBasePos.y + Math.sin(t * 5.2) * 0.022,
+          beeBasePos.z + Math.cos(t * 4.0) * 0.018
+        );
+      }
+    };
+  }
+
   root.userData.isGardenProp = true;
   root.userData.propKind = kind;
   root.userData.bodyRadius = bodyRadius;
@@ -724,6 +1119,10 @@ export function makeSquad(kind = 'apple', {
   generalHeight = 1.62,
   weapon = null,
   generalWeapon = null,
+  helmet = null,
+  generalHelmet = undefined,
+  shield = null,
+  generalShield = undefined,
   seed = 1,
 } = {}) {
   const root = new THREE.Group();
@@ -732,13 +1131,19 @@ export function makeSquad(kind = 'apple', {
   let general = null;
   const safeSpacing = Math.max(spacing, soldierHeight * 1.02);
 
+  const resolvedGenHelmet = generalHelmet === undefined ? `helm_${kind}` : generalHelmet;
+  const defaultGenShield = kind === 'apple' ? 'shield_wood' : kind === 'pear' ? 'shield_potlid' : null;
+  const resolvedGenShield = generalShield === undefined ? defaultGenShield : generalShield;
+
   if (includeGeneral) {
-    general = makeFruitWarrior(kind, { height: generalHeight });
+    general = makeFruitWarrior(kind, { height: generalHeight, blinkSeed: seed * 1.73 + 0.37 });
     const gz = count > 0 ? Math.max(safeSpacing * 0.90, (generalHeight + soldierHeight) * 0.48) : 0;
     general.root.position.set(0, 0, gz);
     const gw = generalWeapon || weapon;
     const gRatio = generalHeight < 1.0 ? Math.min(0.68, generalHeight / 1.38) : 1.05;
     if (gw) general.attachWeapon(makeWeapon(gw, { scale: gRatio }));
+    if (resolvedGenHelmet) general.attachCrown(resolvedGenHelmet);
+    if (resolvedGenShield) general.attachShield(resolvedGenShield);
     root.add(general.root);
     members.push({ w: general, localX: 0, localZ: gz, phase: 0, isGeneral: true });
   }
@@ -753,11 +1158,13 @@ export function makeSquad(kind = 'apple', {
     const x = (col - (rowCount - 1) / 2) * safeSpacing + jitterX;
     const z = -row * safeSpacing - (includeGeneral ? safeSpacing * 0.35 : 0) + jitterZ;
 
-    const s = makeFruitWarrior(kind, { height: soldierHeight });
+    const s = makeFruitWarrior(kind, { height: soldierHeight, blinkSeed: seed * 1.73 + (i + 1) * 1.19 });
     s.root.position.set(x, 0, z);
     const sRatio = soldierHeight < 1.0 ? Math.min(0.50, soldierHeight / 1.48) : 1.0;
     const swScale = sRatio * ((weapon === 'hoe' || weapon === 'rake') ? 0.80 : 0.96);
     if (weapon) s.attachWeapon(makeWeapon(weapon, { scale: swScale }));
+    if (helmet) s.attachCrown(helmet);
+    if (shield) s.attachShield(shield, { scale: 0.92 });
     root.add(s.root);
     soldiers.push(s);
     members.push({ w: s, localX: x, localZ: z, phase: ((i * 37 + seed * 13) % 100) / 100 * 1.4, isGeneral: false });
@@ -797,31 +1204,55 @@ export function makeSquad(kind = 'apple', {
       let clip = 'Walk';
       let speed = 1.65;
       let ct = t + m.phase;
+      let leanX = 0;
+      let leanZ = 0;
+      let squash = 1;
+      const yawSweep = Math.sin(t * 1.85 + m.phase * 3.1 + idx * 0.87) * (m.isGeneral ? 0.055 : 0.11);
+
+      const applyClashRecoil = (lt) => {
+        const pulsePeriod = 1.18;
+        const pTime = ((lt + m.phase * 1.37) % pulsePeriod + pulsePeriod) % pulsePeriod;
+        if (pTime < 0.24) {
+          const rk = Math.sin((pTime / 0.24) * Math.PI) * Math.exp(-pTime * 4.5);
+          leanX -= rk * 0.22;
+          leanZ += (idx % 2 === 0 ? 1 : -1) * rk * 0.09;
+          squash = 1 - rk * 0.075;
+        }
+      };
+
       if (mode === 'charge') {
         if (stalledAtFront) {
           clip = m.isGeneral ? 'SwingHeavy' : clashClips[idx % clashClips.length];
           speed = 1.35;
+          applyClashRecoil(t);
         } else {
           clip = m.isGeneral ? 'Walk' : (idx % 4 === 0 ? 'Hop' : 'Walk');
           speed = 1.65;
+          leanX = (m.isGeneral ? 0.11 : 0.14) + Math.sin(t * 4.2 + m.phase * 2.0) * 0.03;
         }
       } else if (mode === 'clash') {
         if (clashTime != null && t < clashTime) {
           clip = 'Walk';
           speed = 1.7;
+          leanX = 0.12;
         } else {
           const lt = clashTime != null ? t - clashTime : t;
           clip = m.isGeneral ? 'SwingHeavy' : clashClips[idx % clashClips.length];
           ct = lt + m.phase;
           speed = 1.35;
+          applyClashRecoil(lt);
         }
       } else if (mode === 'rally') {
         clip = m.isGeneral ? 'SwingHeavy' : rallyClips[idx % rallyClips.length];
         speed = 1.25;
+        leanX = Math.sin(t * 2.4 + m.phase) * 0.04;
       } else if (mode === 'idle') {
         clip = 'Idle';
         speed = 1.0;
       }
+
+      const breath = Math.sin(t * 2.5 + m.phase * 2.3) * 0.014;
+      m.w.setPose({ rotY: yawSweep, leanX, leanZ, squash, breath });
       m.w.animate(clip, ct, { speed, loop: true });
     });
   }
@@ -955,7 +1386,35 @@ export function makeDonkey({ height = 2.4 } = {}) {
     }
   }
 
-  return { root, body, model, head, earL, earR, tail, size, scale, bodyRadius, fullRadius, placeOn, watch };
+  function attachHat(gearOrKey = 'hat_donkey', { scale: hatScale = 1.0, pos = [0, 0, 0], rot = [0, 0, 0] } = {}) {
+    let g = gearOrKey;
+    if (typeof gearOrKey === 'string') {
+      if (!isAssetLoaded(gearOrKey)) return null;
+      g = makeGear(gearOrKey);
+    }
+    if (!g) return null;
+    const parent = head || body;
+    if (head) {
+      g.position.set(pos[0], 0.675 + pos[1], -0.02 + pos[2]);
+      g.scale.setScalar(1.48 * hatScale);
+    } else {
+      g.position.set(pos[0], height * 0.95 + pos[1], pos[2]);
+      g.scale.setScalar(1.12 * scale * hatScale);
+    }
+    g.rotation.set(rot[0], rot[1], rot[2]);
+    parent.add(g);
+    g.traverse(m => {
+      if (m.isMesh) {
+        m.userData.ignoreBounds = true;
+        m.userData.ignoreSurface = true;
+      }
+    });
+    g.userData.isGear = true;
+    g.userData.isWeapon = false;
+    return g;
+  }
+
+  return { root, body, model, head, earL, earR, tail, size, scale, bodyRadius, fullRadius, placeOn, watch, attachHat };
 }
 
 export function resolveCollisions(actors, {

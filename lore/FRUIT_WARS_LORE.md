@@ -31,10 +31,11 @@
 ### Contested Battlegrounds (3D Assets)
 | Location | 3D Asset Key | Narrative Role |
 |---|---|---|
-| **Sunny Garden Beds** | `garden_beds` | Contested vegetable patch with raised timber beds (pumpkins, cabbages, carrots, tomatoes, eggplants), white picket fence, tall sunflowers, red garden shed, and glass greenhouse. |
-| **Orchard Courtyard** | `orchard_courtyard` | Sunlit cobbled patio framed by a blooming Rose Pergola Arch with 4-faction bunting flags, sunlit greenhouse behind, sunflowers, and berry planters — where rival generals duel and legions rally. |
-| **Berry Meadow** | `berry_meadow` | Lush meadow clearing beside a turquoise lily-pad pond with wooden footbridge, cattail reeds, raspberry & blueberry bushes, and cozy garden shed — ideal for strategic marches and flank ambushes. |
-| **Garden Sideline Props** | `wheelbarrow`, `watering_can`, `clay_pot`, `compost_crate`, `garden_bucket`, `garden_hose` | Game-accurate garden props (`makeGardenProp`) placed outside fighting lanes to ground every yard and bed. |
+| **Sunny Garden Beds** | `garden_beds` | Contested vegetable patch with raised timber beds (pumpkins, cabbages, carrots, tomatoes, eggplants), white picket fence, tall sunflowers, red garden shed, glass greenhouse, and animated wind-swaying flora (`*SwayFlora`). |
+| **Orchard Courtyard** | `orchard_courtyard` | Sunlit cobbled patio framed by a blooming Rose Pergola Arch with 4-faction bunting flags, sunlit greenhouse behind, sunflowers, berry planters, and swaying flora — where rival generals duel and legions rally. |
+| **Berry Meadow** | `berry_meadow` | Lush meadow clearing beside a turquoise lily-pad pond with wooden footbridge, cattail reeds, raspberry & blueberry bushes, cozy garden shed, and swaying flora — ideal for strategic marches and flank ambushes. |
+| **Garden Landmarks & Props** | `scarecrow`, `garden_well`, `beehive` (with animated `BeehiveBees`), `wheelbarrow`, `watering_can`, `clay_pot`, `compost_crate`, `garden_bucket`, `garden_hose` | Landmark props and game-accurate garden gear (`makeGardenProp`) placing iconic sentinels, water sources, and buzzing apiaries across the battlefield. |
+| **Commander Gear & Shield Modular Assets** | `helm_apple`, `helm_lemon`, `helm_pear`, `helm_plum`, `shield_wood`, `shield_potlid`, `hat_donkey` | Modular gear and armor sets (`makeGear`) attachable to commanders and bystanders (`warrior.attachCrown`, `warrior.attachShield`, `donkey.attachHat`), endowing each faction with distinct heraldry (Apple Roman crimson crest, Lemon spiked brass circlet, Pear copper goggle cap, Plum shadow crescent headband, Donkey straw sun-hat). |
 | **Legacy Arenas** | `open_field`, `colosseum` | Classic neutral dirt field and stone colosseum arenas preserved for backward compatibility. |
 
 ---

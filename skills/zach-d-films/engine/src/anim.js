@@ -6,7 +6,7 @@ export const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 export const easeOut = t => 1 - (1 - clamp(t)) ** 3;
 export const easeIn = t => clamp(t) ** 3;
 export const easeInOut = t => { t = clamp(t); return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2; };
-export const range = (t, a, b) => clamp((t - a) / (b - a));
+export const range = (t, a, b) => (b === a ? (t >= b ? 1 : 0) : clamp((t - a) / (b - a)));
 
 // keyframes: [[time, value(number|array)], ...]
 export function kf(t, keys, ease = smooth) {
@@ -29,8 +29,19 @@ export function cam(fov = 35) {
 }
 export function place(c, pos, look, roll = 0) {
   c.position.set(...pos);
-  c.up.set(Math.sin(roll), Math.cos(roll), 0);
+  c.up.set(0, 1, 0);
   c.lookAt(...look);
+  if (roll) c.rotateZ(-roll);
+}
+
+/** Computes a camera position on a spherical arc around a target point. */
+export function orbitPos(target, radius, azimuth, elevation) {
+  const cosEl = Math.cos(elevation);
+  return [
+    target[0] + Math.sin(azimuth) * cosEl * radius,
+    target[1] + Math.sin(elevation) * radius,
+    target[2] + Math.cos(azimuth) * cosEl * radius,
+  ];
 }
 
 // subtle handheld drift
