@@ -14,6 +14,7 @@ import {
   makeWorldMap,
   makeSquad,
   makeDonkey,
+  resolveCollisions,
 } from './assets.js';
 
 export {
@@ -30,6 +31,7 @@ export {
   makeWorldMap,
   makeSquad,
   makeDonkey,
+  resolveCollisions,
 };
 
 export const shadow = o => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };

@@ -258,6 +258,16 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
   const size = finalBox.getSize(new THREE.Vector3());
   const baseModelPos = model.position.clone();
 
+  const bodyBox = new THREE.Box3();
+  model.traverse(c => {
+    if (c.isMesh && c.name.toLowerCase().includes('body')) {
+      bodyBox.expandByObject(c);
+    }
+  });
+  const bodySize = bodyBox.isEmpty() ? size.clone() : bodyBox.getSize(new THREE.Vector3());
+  const bodyRadius = Math.max(bodySize.x, bodySize.z) * 0.5;
+  const fullRadius = Math.max(size.x, size.z) * 0.5;
+
   // Fallback anchor + real bone lookup + authored weapon sockets (raw Hand bone space)
   const handR = model.getObjectByName('Hand_R');
   const handL = model.getObjectByName('Hand_L');
@@ -280,6 +290,9 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
   root.userData.isWarrior = true;
   root.userData.warriorKind = kind;
   root.userData.warriorHeight = height;
+  root.userData.bodyRadius = bodyRadius;
+  root.userData.fullRadius = fullRadius;
+  root.userData.collisionRadius = bodyRadius;
 
   // Invisible hit proxy sphere centered on the fruit torso for rippleOverlay & raycasting
   const hitRadius = Math.max(0.28, Math.min(size.x, size.y) * 0.36);
@@ -376,6 +389,7 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45 } = {}) {
 
   return {
     root, body, model, size, scale, baseModelPos,
+    bodyRadius, fullRadius,
     clips: Object.keys(clips), mixer,
     handR, handL, socketR, socketL, weaponSlot, hitMesh,
     animate, setPose, attachWeapon, placeOn, getHitMesh,
@@ -470,11 +484,14 @@ export function makeHalvedFruit(kind = 'apple', variant = 1, { height = 1.45 } =
   };
   const dirs = dirPresets[variant] || dirPresets[1];
 
-  function setPhysics(dt, { speed = 1.25, upSpeed = 1.35, gravity = 7.2, spin = 2.4, floorY = 0 } = {}) {
+  function setPhysics(dt, { speed = 1.25, upSpeed = 1.35, gravity = 7.2, spin = 2.4, floorY = 0, splitDirs = null } = {}) {
     const t = Math.max(0, dt);
     pivots.forEach((p, i) => {
       const sign = i === 0 ? -1 : 1;
-      const d = dirs[i] || dirs[1];
+      const customDir = splitDirs && splitDirs[i];
+      const d = customDir
+        ? (Array.isArray(customDir) ? new THREE.Vector3(customDir[0], customDir[1], customDir[2]) : customDir)
+        : (dirs[i] || dirs[1]);
       const dx = d.x * speed * t;
       const dz = d.z * speed * t;
       let y = p.basePos.y + (upSpeed * d.y) * t - 0.5 * gravity * t * t;
@@ -527,6 +544,11 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
   const halved = makeHalvedFruit(kind, variant, { height });
   halved.root.visible = false;
   root.add(intact.root, halved.root);
+  root.userData.warriorKind = kind;
+  root.userData.bodyRadius = intact.bodyRadius;
+  root.userData.fullRadius = intact.fullRadius;
+  root.userData.collisionRadius = intact.bodyRadius;
+  if (droppedWeapon) droppedWeapon.userData.isDroppedWeapon = true;
 
   function updateSlice(t, tImpact, {
     preClip = 'Idle',
@@ -536,6 +558,7 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
     upSpeed = 1.4,
     gravity = 7.4,
     spin = 2.5,
+    splitDirs = null,
   } = {}) {
     if (t < tImpact) {
       intact.root.visible = true;
@@ -575,7 +598,7 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
       }
       intact.root.visible = false;
       halved.root.visible = true;
-      halved.setPhysics(dt, { speed, upSpeed, gravity, spin, floorY: 0 });
+      halved.setPhysics(dt, { speed, upSpeed, gravity, spin, floorY: 0, splitDirs });
     }
   }
 
@@ -586,7 +609,11 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
     return root;
   }
 
-  return { root, intact, halved, droppedWeapon, updateSlice, placeOn, getHitMesh: intact.getHitMesh };
+  return {
+    root, intact, halved, droppedWeapon,
+    bodyRadius: intact.bodyRadius, fullRadius: intact.fullRadius,
+    updateSlice, placeOn, getHitMesh: intact.getHitMesh,
+  };
 }
 
 export function makeWeapon(kind = 'garden_axe', { scale = 1.0, length = null } = {}) {
@@ -683,14 +710,15 @@ export function makeSquad(kind = 'apple', {
   const members = [];
   const soldiers = [];
   let general = null;
+  const safeSpacing = Math.max(spacing, soldierHeight * 1.02);
 
   if (includeGeneral) {
     general = makeFruitWarrior(kind, { height: generalHeight });
-    const gz = count > 0 ? spacing * 0.85 : 0;
+    const gz = count > 0 ? Math.max(safeSpacing * 0.90, (generalHeight + soldierHeight) * 0.48) : 0;
     general.root.position.set(0, 0, gz);
     const gw = generalWeapon || weapon;
-    const gwScale = (gw === 'rake' || gw === 'hoe') && generalHeight < 1.0 ? 0.85 : 1.05;
-    if (gw) general.attachWeapon(makeWeapon(gw, { scale: gwScale }));
+    const gRatio = generalHeight < 1.0 ? Math.min(0.68, generalHeight / 1.38) : 1.05;
+    if (gw) general.attachWeapon(makeWeapon(gw, { scale: gRatio }));
     root.add(general.root);
     members.push({ w: general, localX: 0, localZ: gz, phase: 0, isGeneral: true });
   }
@@ -702,12 +730,13 @@ export function makeSquad(kind = 'apple', {
     const rowCount = Math.min(cols, count - row * cols);
     const jitterX = (((i * 73 + seed * 19) % 11) - 5) * 0.025;
     const jitterZ = (((i * 41 + seed * 31) % 9) - 4) * 0.025;
-    const x = (col - (rowCount - 1) / 2) * spacing + jitterX;
-    const z = -row * spacing - (includeGeneral ? spacing * 0.35 : 0) + jitterZ;
+    const x = (col - (rowCount - 1) / 2) * safeSpacing + jitterX;
+    const z = -row * safeSpacing - (includeGeneral ? safeSpacing * 0.35 : 0) + jitterZ;
 
     const s = makeFruitWarrior(kind, { height: soldierHeight });
     s.root.position.set(x, 0, z);
-    const swScale = (weapon === 'hoe' || weapon === 'rake') ? 0.86 : 0.96;
+    const sRatio = soldierHeight < 1.0 ? Math.min(0.50, soldierHeight / 1.48) : 1.0;
+    const swScale = sRatio * ((weapon === 'hoe' || weapon === 'rake') ? 0.80 : 0.96);
     if (weapon) s.attachWeapon(makeWeapon(weapon, { scale: swScale }));
     root.add(s.root);
     soldiers.push(s);
@@ -720,13 +749,16 @@ export function makeSquad(kind = 'apple', {
     mode = 'charge',
     terrain = null,
     advanceSpeed = 0,
+    maxDist = null,
     heading = 0,
     basePos = [0, 0],
     clashTime = null,
   } = {}) {
     const fwdX = Math.sin(heading), fwdZ = Math.cos(heading);
     const rightX = Math.cos(heading), rightZ = -Math.sin(heading);
-    const dist = advanceSpeed * t;
+    const rawDist = advanceSpeed * t;
+    const dist = maxDist != null ? Math.min(rawDist, maxDist) : rawDist;
+    const stalledAtFront = maxDist != null && advanceSpeed > 0 && rawDist >= maxDist;
     const cx = basePos[0] + fwdX * dist;
     const cz = basePos[1] + fwdZ * dist;
     root.position.set(0, 0, 0);
@@ -737,7 +769,7 @@ export function makeSquad(kind = 'apple', {
 
     members.forEach((m, idx) => {
       const wx = cx + m.localX * rightX + m.localZ * fwdX;
-      const wz = cz - m.localX * rightZ + m.localZ * fwdZ;
+      const wz = cz + m.localX * rightZ + m.localZ * fwdZ;
       const wy = terrain ? surfaceY(terrain, wx, wz, 0) : 0;
       m.w.root.position.set(wx, wy, wz);
       m.w.root.rotation.y = heading;
@@ -746,8 +778,13 @@ export function makeSquad(kind = 'apple', {
       let speed = 1.65;
       let ct = t + m.phase;
       if (mode === 'charge') {
-        clip = m.isGeneral ? 'Walk' : (idx % 4 === 0 ? 'Hop' : 'Walk');
-        speed = 1.65;
+        if (stalledAtFront) {
+          clip = m.isGeneral ? 'SwingHeavy' : clashClips[idx % clashClips.length];
+          speed = 1.35;
+        } else {
+          clip = m.isGeneral ? 'Walk' : (idx % 4 === 0 ? 'Hop' : 'Walk');
+          speed = 1.65;
+        }
       } else if (mode === 'clash') {
         if (clashTime != null && t < clashTime) {
           clip = 'Walk';
@@ -809,6 +846,11 @@ export function makeDonkey({ height = 2.4 } = {}) {
 
   const finalBox = computeVisualBox(model);
   const size = finalBox.getSize(new THREE.Vector3());
+  const bodyRadius = Math.max(size.x, size.z) * 0.45;
+  const fullRadius = Math.max(size.x, size.z) * 0.50;
+  root.userData.bodyRadius = bodyRadius;
+  root.userData.fullRadius = fullRadius;
+  root.userData.collisionRadius = bodyRadius;
 
   const head = model.getObjectByName('DonkeyHead');
   const earL = model.getObjectByName('DonkeyEar_L');
@@ -893,5 +935,78 @@ export function makeDonkey({ height = 2.4 } = {}) {
     }
   }
 
-  return { root, body, model, head, earL, earR, tail, size, scale, placeOn, watch };
+  return { root, body, model, head, earL, earR, tail, size, scale, bodyRadius, fullRadius, placeOn, watch };
+}
+
+export function resolveCollisions(actors, {
+  terrain = null,
+  padding = 0.14,
+  iterations = 5,
+  useFullRadius = false,
+} = {}) {
+  const items = [];
+  for (const a of actors || []) {
+    if (!a) continue;
+    if (Array.isArray(a.all)) {
+      for (const m of a.all) items.push(m);
+    } else {
+      items.push(a);
+    }
+  }
+  const nodes = [];
+  for (const item of items) {
+    const obj = item?.root || item;
+    if (!obj || !obj.position || obj.visible === false) continue;
+    const ud = obj.userData || {};
+    const r = useFullRadius
+      ? (item.fullRadius ?? ud.fullRadius ?? ud.collisionRadius ?? item.bodyRadius ?? 0.55)
+      : (item.bodyRadius ?? ud.bodyRadius ?? ud.collisionRadius ?? 0.50);
+    const fixed = Boolean(item.fixed || ud.collisionFixed);
+    nodes.push({ obj, r, fixed });
+  }
+  for (let iter = 0; iter < iterations; iter++) {
+    let moved = false;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i];
+        const b = nodes[j];
+        let dx = b.obj.position.x - a.obj.position.x;
+        let dz = b.obj.position.z - a.obj.position.z;
+        let dist = Math.hypot(dx, dz);
+        const minDist = a.r + b.r + padding;
+        if (dist < minDist) {
+          if (dist < 1e-4) {
+            dx = (i % 2 === 0 ? 1 : -1);
+            dz = 0.15;
+            dist = Math.hypot(dx, dz);
+          }
+          const push = minDist - dist;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          if (a.fixed && !b.fixed) {
+            b.obj.position.x += nx * push;
+            b.obj.position.z += nz * push;
+          } else if (b.fixed && !a.fixed) {
+            a.obj.position.x -= nx * push;
+            a.obj.position.z -= nz * push;
+          } else if (!a.fixed && !b.fixed) {
+            a.obj.position.x -= nx * push * 0.5;
+            a.obj.position.z -= nz * push * 0.5;
+            b.obj.position.x += nx * push * 0.5;
+            b.obj.position.z += nz * push * 0.5;
+          }
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  if (terrain) {
+    for (const n of nodes) {
+      if (!n.fixed) {
+        n.obj.position.y = surfaceY(terrain, n.obj.position.x, n.obj.position.z, 0);
+      }
+    }
+  }
+  return nodes.length;
 }
