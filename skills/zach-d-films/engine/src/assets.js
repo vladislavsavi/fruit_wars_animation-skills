@@ -542,16 +542,17 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
   hitMesh.userData.ignoreBounds = true;
   body.add(hitMesh);
 
-  function updateFace(t, { mood = 'neutral', blinkSeed: seedArg = null, lookX = 0, lookY = 0 } = {}) {
+  function updateFace(t, { mood = 'neutral', blinkSeed: seedArg = null, lookX = 0, lookY = 0, talk = 0 } = {}) {
     const seedVal = seedArg ?? root.userData.blinkSeed ?? defaultBlinkSeed;
     const blink = Math.pow(Math.max(0, Math.sin(t * 1.18 + seedVal * 2.37)), 28);
+    const talkAmt = THREE.MathUtils.clamp(talk, 0, 1);
 
     let angleL = 0.02 + Math.sin(t * 1.4 + seedVal) * 0.025;
     let angleR = angleL;
-    let liftL = Math.sin(t * 1.4 + seedVal) * 0.003;
+    let liftL = Math.sin(t * 1.4 + seedVal) * 0.003 + talkAmt * 0.012;
     let liftR = liftL;
-    let upperRotL = -0.035;
-    let upperRotR = -0.035;
+    let upperRotL = -0.035 - talkAmt * 0.045;
+    let upperRotR = -0.035 - talkAmt * 0.045;
     let lowerRotL = 0.0;
     let lowerRotR = 0.0;
     let lidSlant = 0.0;
@@ -559,28 +560,28 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
 
     if (mood === 'fierce' || mood === 'charge') {
       angleL = angleR = 0.24 + Math.sin(t * 3.1 + seedVal) * 0.03;
-      liftL = liftR = -0.016;
-      upperRotL = upperRotR = 0.035;
+      liftL = liftR = -0.016 + talkAmt * 0.012;
+      upperRotL = upperRotR = 0.035 - talkAmt * 0.045;
       lowerRotL = lowerRotR = -0.028;
       lidSlant = 0.04;
     } else if (mood === 'shock' || mood === 'hit') {
       angleL = angleR = -0.52 - Math.sin(t * 6.0 + seedVal) * 0.04;
-      liftL = liftR = 0.042;
-      upperRotL = upperRotR = -0.22;
+      liftL = liftR = 0.042 + talkAmt * 0.012;
+      upperRotL = upperRotR = -0.22 - talkAmt * 0.045;
       lowerRotL = lowerRotR = 0.05;
       blinkScale = 0.25;
     } else if (mood === 'rally' || mood === 'proud') {
       angleL = angleR = -0.14 + Math.sin(t * 2.6 + seedVal) * 0.04;
-      liftL = liftR = 0.014 + Math.sin(t * 2.6 + seedVal) * 0.005;
-      upperRotL = upperRotR = -0.075;
+      liftL = liftR = 0.014 + Math.sin(t * 2.6 + seedVal) * 0.005 + talkAmt * 0.012;
+      upperRotL = upperRotR = -0.075 - talkAmt * 0.045;
       lowerRotL = lowerRotR = 0.0;
     } else if (mood === 'smirk') {
       angleL = -0.34;
       angleR = 0.18;
-      liftL = 0.024;
-      liftR = -0.008;
-      upperRotL = 0.02;
-      upperRotR = 0.055;
+      liftL = 0.024 + talkAmt * 0.012;
+      liftR = -0.008 + talkAmt * 0.012;
+      upperRotL = 0.02 - talkAmt * 0.045;
+      upperRotR = 0.055 - talkAmt * 0.045;
       lowerRotL = lowerRotR = -0.025;
     }
 
@@ -1101,6 +1102,8 @@ export function makeWeapon(kind = 'garden_axe', { scale = 1.0, length = null } =
 export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {}) {
   const { root, model, size } = cloneModel(kind, { targetWidth, ground: false, centerXZ: true, castShadow: false, receiveShadow: true });
   const windUniforms = [];
+  const pondMeshes = [];
+  const lotusMeshes = [];
   model.traverse(c => {
     if (!c.isMesh) return;
     c.receiveShadow = true;
@@ -1108,6 +1111,26 @@ export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {})
     const mats = Array.isArray(c.material) ? c.material : [c.material];
     const isGlass = mats.some(m => m && (m.transparent || /glass/i.test(m.name)));
     c.castShadow = !isFloorLike && !isGlass;
+
+    for (const m of mats) {
+      if (!m || !m.name) continue;
+      if (/clay_pondwater/i.test(m.name)) {
+        pondMeshes.push({
+          mesh: c,
+          mat: m,
+          baseY: c.position.y,
+          baseColor: m.color ? m.color.clone() : new THREE.Color(0x28b6dc),
+          baseRough: m.roughness ?? 0.16,
+          baseMetal: m.metalness ?? 0.05,
+        });
+      } else if (/clay_lotus(pink|blush)/i.test(m.name)) {
+        lotusMeshes.push({
+          mesh: c,
+          baseY: c.position.y,
+          baseRotZ: c.rotation.z,
+        });
+      }
+    }
 
     if (/swayflora/i.test(c.name) || /swayflora/i.test(c.parent?.name || '')) {
       for (const m of mats) {
@@ -1146,13 +1169,47 @@ export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {})
   root.updateEnv = (t) => {
     for (const u of windUniforms) u.value = t;
   };
+  const dryMudColor = new THREE.Color(0x5c3b1e);
+  root.setPondLevel = (level = 1) => {
+    const dry = 1 - THREE.MathUtils.clamp(level, 0, 1);
+    for (const p of pondMeshes) {
+      p.mesh.position.y = p.baseY - dry * 0.07;
+      if (p.mat.color) p.mat.color.copy(p.baseColor).lerp(dryMudColor, Math.min(1, dry * 1.05));
+      p.mat.roughness = THREE.MathUtils.lerp(p.baseRough, 0.94, dry);
+      p.mat.metalness = THREE.MathUtils.lerp(p.baseMetal, 0.0, dry);
+    }
+    for (const l of lotusMeshes) {
+      l.mesh.position.y = l.baseY - dry * 0.06;
+      l.mesh.rotation.z = l.baseRotZ + dry * 0.06;
+    }
+  };
   return root;
 }
 
-export function makeGardenProp(kind = 'clay_pot', { height = null, scale = 1.0 } = {}) {
+export function makeGardenProp(kind = 'clay_pot', { height = null, scale = 1.0, golden = false } = {}) {
   const { root, model } = cloneModel(kind, { ground: false, centerXZ: false, castShadow: true, receiveShadow: true });
   model.position.set(0, 0, 0);
   model.scale.setScalar(1);
+  root.updateMatrixWorld(true);
+
+  if (golden) {
+    model.traverse(c => {
+      if (!c.isMesh) return;
+      const mats = Array.isArray(c.material) ? c.material : [c.material];
+      for (const m of mats) {
+        if (!m) continue;
+        if (m.color) m.color.setHex(0xffc93c);
+        m.metalness = 0.90;
+        m.roughness = 0.15;
+        if (m.emissive) {
+          m.emissive.setHex(0x704200);
+          m.emissiveIntensity = 0.45;
+        }
+        m.vertexColors = false;
+        m.needsUpdate = true;
+      }
+    });
+  }
   root.updateMatrixWorld(true);
 
   const rawBox = computeVisualBox(model);

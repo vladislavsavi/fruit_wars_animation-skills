@@ -53,6 +53,7 @@ export const stick = (opts) => makeWeapon('stick', opts);
 // ---------- Fruit Wars garden props (loaded from GLB) ----------
 export const wheelbarrow = (opts) => makeGardenProp('wheelbarrow', opts);
 export const wateringCan = (opts) => makeGardenProp('watering_can', opts);
+export const goldenWateringCan = (opts = {}) => makeGardenProp('watering_can', { ...opts, golden: true });
 export const clayPot = (opts) => makeGardenProp('clay_pot', opts);
 export const compostCrate = (opts) => makeGardenProp('compost_crate', opts);
 export const gardenBucket = (opts) => makeGardenProp('garden_bucket', opts);
