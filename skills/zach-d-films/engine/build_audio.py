@@ -117,8 +117,25 @@ def find_kit_models():
     raise FileNotFoundError(f"Kokoro models not found in any of: {candidates}")
 
 
-def load_voice_cast():
+DEFAULT_AUDIO_MIX = {
+    "sampleRate": 44100,
+    "channels": 2,
+    "voiceGain": 1.24,
+    "musicGain": 0.55,
+    "ambienceGain": 0.78,
+    "sfxGain": 0.88,
+    "duckThreshold": 0.055,
+    "duckMusic": 0.76,
+    "duckAmbience": 0.62,
+    "duckSfx": 0.30,
+    "loudnorm": "loudnorm=I=-14:TP=-1.5:LRA=11",
+    "aacBitrate": "192k",
+}
+
+
+def load_audio_config():
     cast = dict(DEFAULT_VOICE_CAST)
+    mix = dict(DEFAULT_AUDIO_MIX)
     candidates = [
         ROOT / "lore" / "factions.json",
         ROOT.parent / "animation-skills" / "lore" / "factions.json",
@@ -132,10 +149,17 @@ def load_voice_cast():
                 data = json.loads(p.read_text(encoding="utf-8"))
                 if isinstance(data.get("voiceCast"), dict):
                     cast.update(data["voiceCast"])
-                print(f"Loaded voiceCast from {p}")
+                if isinstance(data.get("audioMix"), dict):
+                    mix.update(data["audioMix"])
+                print(f"Loaded voiceCast + audioMix from {p}")
                 break
             except Exception:
                 pass
+    return cast, mix
+
+
+def load_voice_cast():
+    cast, _ = load_audio_config()
     return cast
 
 
@@ -669,7 +693,7 @@ def build_epic_score_and_sfx():
 
 
 def main():
-    cast = load_voice_cast()
+    cast, mix = load_audio_config()
     kokoro = init_kokoro()
 
     if "--demo-cast" in sys.argv:
@@ -685,12 +709,17 @@ def main():
     mono_vo = np.mean(np.abs(vo), axis=1)
     win = int(0.07 * SR)
     env_vo = np.convolve(mono_vo, np.ones(win, dtype=np.float32) / win, mode="same")
-    duck = np.clip(env_vo / 0.055, 0.0, 1.0)
-    duck_score = (1.0 - 0.76 * duck)[:, None]
-    duck_amb = (1.0 - 0.62 * duck)[:, None]
-    duck_sfx = (1.0 - 0.30 * duck)[:, None]
+    duck = np.clip(env_vo / float(mix["duckThreshold"]), 0.0, 1.0)
+    duck_score = (1.0 - float(mix["duckMusic"]) * duck)[:, None]
+    duck_amb = (1.0 - float(mix["duckAmbience"]) * duck)[:, None]
+    duck_sfx = (1.0 - float(mix["duckSfx"]) * duck)[:, None]
 
-    main_mix_full = vo * 1.24 + score * 0.55 * duck_score + amb_bus * 0.78 * duck_amb + sfx_bus * duck_sfx * 0.88
+    main_mix_full = (
+        vo * float(mix["voiceGain"])
+        + score * float(mix["musicGain"]) * duck_score
+        + amb_bus * float(mix["ambienceGain"]) * duck_amb
+        + sfx_bus * float(mix["sfxGain"]) * duck_sfx
+    )
     final_mix = np.zeros((N_TOTAL, 2), dtype=np.float32)
     final_mix[:N_INTRO] = intro_sfx * 0.92
     final_mix[N_INTRO:] = main_mix_full[N_INTRO:]
@@ -716,7 +745,7 @@ def main():
     sf.write(str(final_wav), final_mix, SR)
 
     subprocess.run(
-        [FFMPEG, "-y", "-v", "error", "-i", str(main_wav), "-c:a", "aac", "-b:a", "192k", str(m4a_out)],
+        [FFMPEG, "-y", "-v", "error", "-i", str(main_wav), "-c:a", "aac", "-b:a", str(mix.get("aacBitrate", "192k")), str(m4a_out)],
         check=True,
     )
     print(f"Wrote epic mix -> {intro_wav}, {main_wav}, {final_wav}, {m4a_out}")

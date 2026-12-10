@@ -7,6 +7,20 @@
     "orchardCourtyard": "orchard_courtyard",
     "berryMeadow": "berry_meadow"
   },
+  "audioMix": {
+    "sampleRate": 44100,
+    "channels": 2,
+    "voiceGain": 1.24,
+    "musicGain": 0.55,
+    "ambienceGain": 0.78,
+    "sfxGain": 0.88,
+    "duckThreshold": 0.055,
+    "duckMusic": 0.76,
+    "duckAmbience": 0.62,
+    "duckSfx": 0.30,
+    "loudnorm": "loudnorm=I=-14:TP=-1.5:LRA=11",
+    "aacBitrate": "192k"
+  },
   "voiceCast": {
     "narrator": {
       "role": "Epic Trailer Narrator",
