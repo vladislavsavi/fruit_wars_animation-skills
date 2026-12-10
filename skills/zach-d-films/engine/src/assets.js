@@ -1104,6 +1104,7 @@ export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {})
   const windUniforms = [];
   const pondMeshes = [];
   const lotusMeshes = [];
+  const flagMats = [];
   model.traverse(c => {
     if (!c.isMesh) return;
     c.receiveShadow = true;
@@ -1129,6 +1130,16 @@ export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {})
           baseY: c.position.y,
           baseRotZ: c.rotation.z,
         });
+      } else {
+        const fm = m.name.match(/^Clay_Flag(Apple|Lemon|Pear|Plum)$/i);
+        if (fm) {
+          flagMats.push({
+            faction: fm[1].toLowerCase(),
+            mat: m,
+            baseColor: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+            baseVC: Boolean(m.vertexColors),
+          });
+        }
       }
     }
 
@@ -1182,6 +1193,29 @@ export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {})
       l.mesh.position.y = l.baseY - dry * 0.06;
       l.mesh.rotation.z = l.baseRotZ + dry * 0.06;
     }
+  };
+  const FACTION_FLAG_HEX = {
+    apple: 0xd93829,
+    lemon: 0xf2c94c,
+    pear: 0x7cb342,
+    plum: 0x7b3fa0,
+  };
+  root.setFactionFlags = (allowedFactions = null) => {
+    const allowed = Array.isArray(allowedFactions) && allowedFactions.length
+      ? allowedFactions.map(f => String(f).toLowerCase()).filter(f => FACTION_FLAG_HEX[f] != null)
+      : null;
+    flagMats.forEach((f, idx) => {
+      if (!allowed) {
+        if (f.mat.color) f.mat.color.copy(f.baseColor);
+        f.mat.vertexColors = f.baseVC;
+        f.mat.needsUpdate = true;
+        return;
+      }
+      const targetFaction = allowed.includes(f.faction) ? f.faction : allowed[idx % allowed.length];
+      if (f.mat.color) f.mat.color.setHex(FACTION_FLAG_HEX[targetFaction]);
+      f.mat.vertexColors = false;
+      f.mat.needsUpdate = true;
+    });
   };
   return root;
 }
