@@ -1,8 +1,8 @@
 [
-  "Across the Garden, four fruit armies march to war.",
-  "Twenty-two warriors charge the Open Field.",
-  "But when Lemon General leaps in, heavy steel hits!",
-  "Pear and Plum spring a flank ambush!",
-  "One clean slow-mo axe splits the raider!",
-  "Four legions. One Garden. Fruit Wars!"
+  { "speaker": "narrator", "at": 2.84, "window": 2.70, "text": "Across the Garden, four fruit armies march to war." },
+  { "speaker": "narrator", "at": 5.66, "window": 2.92, "text": "Twenty-two warriors charge the Open Field." },
+  { "speaker": "narrator", "at": 8.90, "window": 2.98, "text": "But when Lemon General leaps in, heavy steel hits!" },
+  { "speaker": "narrator", "at": 12.10, "window": 2.78, "text": "Pear and Plum spring a flank ambush!" },
+  { "speaker": "narrator", "at": 15.08, "window": 2.80, "text": "One clean slow-mo axe splits the raider!" },
+  { "speaker": "narrator", "at": 18.08, "window": 2.60, "reverb": true, "text": "Four legions. One Garden. Fruit Wars!" }
 ]

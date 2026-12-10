@@ -7,6 +7,65 @@
     "orchardCourtyard": "orchard_courtyard",
     "berryMeadow": "berry_meadow"
   },
+  "voiceCast": {
+    "narrator": {
+      "role": "Epic Trailer Narrator",
+      "blend": [["am_onyx", 0.62], ["am_fenrir", 0.38]],
+      "lang": "en-us",
+      "speed": 1.05,
+      "pitchSemitones": 0.0,
+      "style": "epic_trailer"
+    },
+    "narrator_explainer": {
+      "role": "Fast Explainer Narrator",
+      "voice": "am_adam",
+      "lang": "en-us",
+      "speed": 1.08,
+      "pitchSemitones": 0.0,
+      "style": "explainer"
+    },
+    "crisp": {
+      "role": "General Crisp (Apple Legion)",
+      "faction": "apple",
+      "blend": [["am_fenrir", 0.78], ["am_onyx", 0.22]],
+      "lang": "en-us",
+      "speed": 1.00,
+      "pitchSemitones": -0.5,
+      "style": "helmet_general"
+    },
+    "zest": {
+      "role": "Commander Zest (Lemon Syndicate)",
+      "faction": "lemon",
+      "voice": "am_puck",
+      "lang": "en-us",
+      "speed": 1.14,
+      "pitchSemitones": 1.2,
+      "style": "fierce_raider"
+    },
+    "bosc": {
+      "role": "Warden Bosc (Pear Vanguard)",
+      "faction": "pear",
+      "voice": "bm_george",
+      "lang": "en-gb",
+      "speed": 1.00,
+      "pitchSemitones": 0.0,
+      "style": "tactical_engineer"
+    },
+    "damson": {
+      "role": "Marshal Damson (Plum Shadow Clan)",
+      "faction": "plum",
+      "blend": [["bm_fable", 0.70], ["bm_lewis", 0.30]],
+      "lang": "en-gb",
+      "speed": 0.96,
+      "pitchSemitones": -1.0,
+      "style": "shadow_marshal"
+    },
+    "soldier_apple": { "role": "Apple Soldier", "faction": "apple", "voice": "am_liam", "lang": "en-us", "speed": 1.06, "pitchSemitones": 0.0, "style": "helmet_general" },
+    "soldier_lemon": { "role": "Lemon Raider", "faction": "lemon", "voice": "am_eric", "lang": "en-us", "speed": 1.12, "pitchSemitones": 0.5, "style": "fierce_raider" },
+    "soldier_pear": { "role": "Pear Sapper", "faction": "pear", "voice": "bm_daniel", "lang": "en-gb", "speed": 1.02, "pitchSemitones": 0.0, "style": "tactical_engineer" },
+    "soldier_plum": { "role": "Plum Scout", "faction": "plum", "voice": "af_nova", "lang": "en-us", "speed": 1.04, "pitchSemitones": -0.3, "style": "shadow_marshal" },
+    "donkey": { "role": "The Garden Donkey", "voice": null, "silentCanon": true, "sfx": ["snort", "ear_flick"] }
+  },
   "factions": [
     {
       "id": "apple",
@@ -19,6 +78,8 @@
       "characterModel": "apple",
       "treeModel": "apple_tree",
       "primaryWeapons": ["garden_axe", "stick"],
+      "generalSpeaker": "crisp",
+      "soldierSpeaker": "soldier_apple",
       "generalHeight": 1.65,
       "soldierHeight": 1.30,
       "rivals": ["lemon", "plum"],
@@ -35,6 +96,8 @@
       "characterModel": "lemon",
       "treeModel": "lemon_tree",
       "primaryWeapons": ["garden_shears", "glass_bottle", "garden_axe"],
+      "generalSpeaker": "zest",
+      "soldierSpeaker": "soldier_lemon",
       "generalHeight": 1.65,
       "soldierHeight": 1.30,
       "rivals": ["apple", "pear"],
@@ -51,6 +114,8 @@
       "characterModel": "pear",
       "treeModel": "pear_tree",
       "primaryWeapons": ["hoe", "rake"],
+      "generalSpeaker": "bosc",
+      "soldierSpeaker": "soldier_pear",
       "generalHeight": 1.65,
       "soldierHeight": 1.30,
       "rivals": ["lemon", "plum"],
@@ -67,6 +132,8 @@
       "characterModel": "plum",
       "treeModel": "plum_tree",
       "primaryWeapons": ["garden_shears", "glass_bottle", "stick"],
+      "generalSpeaker": "damson",
+      "soldierSpeaker": "soldier_plum",
       "generalHeight": 1.65,
       "soldierHeight": 1.30,
       "rivals": ["apple", "pear"],
