@@ -1107,6 +1107,7 @@ export function makeArena(kind = 'orchard_courtyard', { targetWidth = 30 } = {})
   const flagMats = [];
   model.traverse(c => {
     if (!c.isMesh) return;
+    if (/flora/i.test(c.name) || /flora/i.test(c.parent?.name || '')) c.userData.ignoreSurface = true;
     c.receiveShadow = true;
     const isFloorLike = /ground|floor|lawn|pond|water|path|patio|tile/i.test(c.name);
     const mats = Array.isArray(c.material) ? c.material : [c.material];

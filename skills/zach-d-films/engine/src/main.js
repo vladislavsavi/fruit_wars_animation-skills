@@ -138,13 +138,92 @@ function buildGoldenPollen() {
   return pts;
 }
 
-export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.4, clouds = true, pollen = true } = {}) {
+function buildGroundMist({ color = 0xc9d4e4, opacity = 0.22, count = 26, area = 22, height = 1.45, seed = 509 } = {}) {
+  const r = rng(seed);
+  const map = glowTexture();
+  const group = new THREE.Group();
+  group.userData.ignoreSurface = true;
+  group.userData.ignoreBounds = true;
+  const puffs = [];
+  const half = area * 0.5;
+  for (let i = 0; i < count; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map,
+      color,
+      blending: THREE.NormalBlending,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.userData.ignoreSurface = true;
+    sprite.userData.ignoreBounds = true;
+    sprite.renderOrder = 2;
+    const w = 4.6 + r() * 3.8;
+    const h = 1.35 + r() * 1.0;
+    const bx = -half + r() * area;
+    const by = 0.35 + r() * Math.max(0.2, height - 0.35);
+    const bz = -half + r() * area;
+    sprite.scale.set(w, h, 1);
+    group.add(sprite);
+    puffs.push({
+      sprite,
+      mat,
+      bx,
+      by,
+      bz,
+      vx: (r() - 0.5) * 0.26,
+      vz: (r() - 0.5) * 0.20,
+      w,
+      h,
+      ph: r() * Math.PI * 2,
+      sp: 0.32 + r() * 0.55,
+      alpha: 0.55 + r() * 0.45,
+    });
+  }
+  let baseOpacity = opacity;
+  group.setMist = ({ color: c, opacity: op } = {}) => {
+    if (op != null) baseOpacity = op;
+    if (c != null) {
+      for (const p of puffs) p.mat.color.set(c);
+    }
+  };
+  const smoothstep = (a, b, x) => {
+    const u = Math.max(0, Math.min(1, (x - a) / Math.max(1e-4, b - a)));
+    return u * u * (3 - 2 * u);
+  };
+  group.update = (t, camPos) => {
+    if (!group.visible) return;
+    for (const p of puffs) {
+      const x = ((p.bx + p.vx * t + Math.sin(t * p.sp + p.ph) * 0.75 + half) % area + area) % area - half;
+      const y = p.by + Math.sin(t * p.sp * 1.15 + p.ph) * 0.14;
+      const z = ((p.bz + p.vz * t + Math.cos(t * p.sp * 0.85 + p.ph) * 0.75 + half) % area + area) % area - half;
+      p.sprite.position.set(x, y, z);
+      p.sprite.scale.set(p.w, p.h, 1);
+      const dist = camPos ? p.sprite.position.distanceTo(camPos) : 8;
+      p.mat.opacity = baseOpacity * p.alpha * smoothstep(1.6, 3.8, dist);
+    }
+  };
+  group.update(0, null);
+  return group;
+}
+
+export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.4, clouds = true, pollen = true, fog = null } = {}) {
   const scene = new THREE.Scene();
   scene.environment = envTex;
   scene.environmentIntensity = 1.05;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 48, 24), skyMaterial());
   sky.frustumCulled = false; sky.renderOrder = -10;
   scene.add(sky); scene.userData.sky = sky;
+  const uSky = sky.material.uniforms;
+  const baseSky = {
+    top: uSky.top.value.clone(),
+    mid: uSky.mid.value.clone(),
+    horizon: uSky.horizon.value.clone(),
+    floorC: uSky.floorC.value.clone(),
+  };
   if (clouds) {
     const cloudGrp = buildSkyClouds();
     scene.add(cloudGrp);
@@ -158,6 +237,7 @@ export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.4, clou
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x1a3a66, opacity: 0.26 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.025; ground.receiveShadow = true; scene.add(ground);
   const hemi = new THREE.HemisphereLight(0xe6f6ff, 0x7db343, 0.92); scene.add(hemi);
+  const baseHemiSky = hemi.color.clone();
   const key = new THREE.DirectionalLight(0xfff5dc, sun);
   key.position.set(...sunDir); key.castShadow = true;
   key.shadow.mapSize.set(1536, 1536);
@@ -166,6 +246,66 @@ export function makeStage({ shadowSize = 3, sunDir = [-3, 6, 4], sun = 2.4, clou
   scene.add(key, key.target);
   const rim = new THREE.DirectionalLight(0xfff0d4, 1.0); rim.position.set(4, 3, -5); scene.add(rim);
   scene.userData.key = key;
+
+  scene.setFog = (fogOpts) => {
+    if (!fogOpts) {
+      scene.fog = null;
+      uSky.top.value.copy(baseSky.top);
+      uSky.mid.value.copy(baseSky.mid);
+      uSky.horizon.value.copy(baseSky.horizon);
+      uSky.floorC.value.copy(baseSky.floorC);
+      hemi.color.copy(baseHemiSky);
+      if (scene.userData.mist) scene.userData.mist.visible = false;
+      return;
+    }
+    const opts = fogOpts === true ? {} : fogOpts;
+    const fogCol = new THREE.Color(opts.color ?? 0xc9d4e4);
+    const skyBlend = opts.skyBlend ?? 0.82;
+    const density = opts.density ?? 0.042;
+    const near = opts.near ?? null;
+    const far = opts.far ?? null;
+    if (near != null || far != null) {
+      const n = near ?? 5;
+      const f = far ?? 25;
+      if (scene.fog?.isFog) {
+        scene.fog.color.copy(fogCol);
+        scene.fog.near = n;
+        scene.fog.far = f;
+      } else {
+        scene.fog = new THREE.Fog(fogCol, n, f);
+      }
+    } else if (scene.fog?.isFogExp2) {
+      scene.fog.color.copy(fogCol);
+      scene.fog.density = density;
+    } else {
+      scene.fog = new THREE.FogExp2(fogCol, density);
+    }
+    uSky.horizon.value.copy(baseSky.horizon).lerp(fogCol, Math.min(1, skyBlend * 1.15));
+    uSky.floorC.value.copy(baseSky.floorC).lerp(fogCol.clone().multiplyScalar(0.88), Math.min(1, skyBlend * 1.1));
+    uSky.mid.value.copy(baseSky.mid).lerp(fogCol, skyBlend);
+    uSky.top.value.copy(baseSky.top).lerp(fogCol, skyBlend * 0.70);
+    hemi.color.copy(baseHemiSky).lerp(fogCol, skyBlend * 0.55);
+
+    if (opts.mistLayers !== false) {
+      const mistOpacity = opts.mistOpacity ?? 0.22;
+      if (!scene.userData.mist) {
+        const mistGrp = buildGroundMist({
+          color: fogCol,
+          opacity: mistOpacity,
+          count: opts.mistCount ?? 26,
+          area: opts.mistArea ?? 22,
+          height: opts.mistHeight ?? 1.45,
+        });
+        scene.add(mistGrp);
+        scene.userData.mist = mistGrp;
+      }
+      scene.userData.mist.visible = true;
+      scene.userData.mist.setMist({ color: fogCol, opacity: mistOpacity });
+    } else if (scene.userData.mist) {
+      scene.userData.mist.visible = false;
+    }
+  };
+  if (fog) scene.setFog(fog);
   return scene;
 }
 
@@ -223,6 +363,7 @@ window.renderAt = (t) => {
     shot.scene.userData.clouds.position.x = Math.sin(t * 0.12) * 0.8 + t * 0.10;
   }
   shot.scene.userData.pollen?.update(t);
+  shot.scene.userData.mist?.update(t, shot.camera.position);
   for (const ch of shot.scene.children) {
     ch.updateEnv?.(t);
   }
