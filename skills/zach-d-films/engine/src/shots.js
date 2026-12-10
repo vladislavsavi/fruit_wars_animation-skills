@@ -5,7 +5,6 @@ import {
   makeSquad,
   makeArena,
   makeTree,
-  makeWorldMap,
   makeDonkey,
   resolveCollisions,
   wheelbarrow,
@@ -29,7 +28,6 @@ export const REQUIRED_ASSETS = [
   'garden_beds', 'orchard_courtyard', 'berry_meadow',
   'wheelbarrow', 'watering_can', 'clay_pot', 'compost_crate', 'garden_hose',
   'apple_tree', 'lemon_tree', 'pear_tree', 'plum_tree',
-  'world_map_base', 'world_map_regions',
 ];
 
 export const DURATION = 18.0;
@@ -47,42 +45,60 @@ export const CAPTIONS = [
 // [fadeInStart, fullStart, fullEnd, fadeOutEnd] to black
 export const FADES = [[5.85, 5.98, 6.04, 6.18]];
 
-// ============ SHOT 1: War Table Command (0.0 -> 2.8 s) — 16 mini-warriors marching on WorldMap ============
+// ============ SHOT 1: Four-Faction Garden Establishing March (0.0 -> 2.8 s) — 16 warriors on Berry Meadow ============
 function shot1({ makeStage }) {
-  const scene = makeStage({ shadowSize: 9, sunDir: [-5, 11, 6], sun: 2.4 });
-  const map = makeWorldMap({ withRegions: true, targetWidth: 11.5 });
-  scene.add(map);
+  const scene = makeStage({ shadowSize: 13, sunDir: [-5, 11, 6], sun: 2.45 });
+  const field = makeArena('berry_meadow', { targetWidth: 30 });
+  scene.add(field);
+
+  for (const [kind, x, z, h] of [
+    ['apple', -10.5, -5.2, 4.6],
+    ['lemon', 10.2, -5.0, 4.5],
+    ['pear', -9.2, 4.5, 4.4],
+    ['plum', 9.2, 4.5, 4.4],
+  ]) {
+    const tr = makeTree(kind, { height: h });
+    tr.position.set(x, field.surfaceY(x, z), z);
+    scene.add(tr);
+  }
+
+  const wb1 = wheelbarrow({ height: 0.95 }).placeOn(field, -4.9, 3.6, 0.5);
+  const wc1 = wateringCan({ height: 0.65 }).placeOn(field, 4.9, 3.5, -0.7);
+  const cp1 = clayPot({ height: 0.72 }).placeOn(field, 4.6, -3.9, 0.2);
+  wb1.userData.collisionFixed = wc1.userData.collisionFixed = cp1.userData.collisionFixed = true;
+  scene.add(wb1, wc1, cp1);
 
   const squads = [
-    { sq: makeSquad('apple', { count: 3, columns: 3, spacing: 0.68, soldierHeight: 0.64, generalHeight: 0.82, weapon: 'stick', generalWeapon: 'garden_axe', seed: 1 }), base: [-2.25, 0.25], head: Math.PI / 2 },
-    { sq: makeSquad('lemon', { count: 3, columns: 3, spacing: 0.68, soldierHeight: 0.64, generalHeight: 0.82, weapon: 'glass_bottle', generalWeapon: 'garden_axe', seed: 2 }), base: [2.25, -0.25], head: -Math.PI / 2 },
-    { sq: makeSquad('pear',  { count: 3, columns: 3, spacing: 0.68, soldierHeight: 0.64, generalHeight: 0.82, weapon: 'hoe', generalWeapon: 'rake', seed: 3 }), base: [-0.35, -2.35], head: 0.08 },
-    { sq: makeSquad('plum',  { count: 3, columns: 3, spacing: 0.68, soldierHeight: 0.64, generalHeight: 0.82, weapon: 'garden_shears', generalWeapon: 'garden_shears', seed: 4 }), base: [0.35, 2.05], head: Math.PI - 0.08 },
+    { sq: makeSquad('apple', { count: 3, columns: 3, spacing: 1.24, soldierHeight: 1.15, generalHeight: 1.50, weapon: 'stick', generalWeapon: 'garden_axe', seed: 1 }), base: [-3.4, 0.6], head: Math.PI / 2 },
+    { sq: makeSquad('lemon', { count: 3, columns: 3, spacing: 1.24, soldierHeight: 1.15, generalHeight: 1.50, weapon: 'glass_bottle', generalWeapon: 'garden_axe', seed: 2 }), base: [3.4, -0.4], head: -Math.PI / 2 },
+    { sq: makeSquad('pear',  { count: 3, columns: 3, spacing: 1.24, soldierHeight: 1.15, generalHeight: 1.50, weapon: 'hoe', generalWeapon: 'rake', seed: 3 }), base: [-0.9, -3.2], head: 0.14 },
+    { sq: makeSquad('plum',  { count: 3, columns: 3, spacing: 1.24, soldierHeight: 1.15, generalHeight: 1.50, weapon: 'garden_shears', generalWeapon: 'garden_shears', seed: 4 }), base: [0.9, 2.8], head: Math.PI - 0.14 },
   ];
   squads.forEach(s => scene.add(s.sq.root));
 
-  const c = cam(42);
+  const c = cam(48);
   return {
     scene, camera: c,
     update(t) {
       squads.forEach((s, i) => {
         s.sq.updateBattle(t + i * 0.15, {
           mode: 'charge',
-          terrain: map,
+          terrain: field,
           basePos: s.base,
           heading: s.head,
-          advanceSpeed: 0.12,
+          advanceSpeed: 0.35,
+          maxDist: 0.75,
         });
       });
-      resolveCollisions(squads.map(s => s.sq), { terrain: map, padding: 0.10 });
+      resolveCollisions([...squads.map(s => s.sq), wb1, wc1, cp1], { terrain: field, padding: 0.18 });
       const k = easeInOut(range(t, 0, 2.8));
       const s = shake(t, 0.55);
       place(
         c,
-        [lerp(-2.5, 0.15, k) + s[0], lerp(6.8, 3.9, k) + s[1], lerp(10.0, 7.0, k)],
-        [0, lerp(0.55, 0.85, k), 0]
+        [lerp(-2.8, 0.5, k) + s[0], lerp(5.4, 2.9, k) + s[1], lerp(10.8, 8.2, k)],
+        [0, lerp(0.85, 0.95, k), -1.2]
       );
-      return { dof: { focus: c.position.distanceTo(V(0, 0.85, 0)), aperture: 0.0018, maxblur: 0.005 }, bloom: 0.35 };
+      return { dof: { focus: c.position.distanceTo(V(0, 0.9, -0.8)), aperture: 0.0014, maxblur: 0.004 }, bloom: 0.35 };
     },
   };
 }

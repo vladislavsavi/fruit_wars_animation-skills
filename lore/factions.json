@@ -3,9 +3,9 @@
   "worldRu": "Огород",
   "totalRegions": 26,
   "battlegrounds": {
-    "warTable": ["world_map_base", "world_map_regions"],
-    "contestedField": "open_field",
-    "duelArena": "colosseum"
+    "gardenBeds": "garden_beds",
+    "orchardCourtyard": "orchard_courtyard",
+    "berryMeadow": "berry_meadow"
   },
   "factions": [
     {

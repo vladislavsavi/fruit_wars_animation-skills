@@ -47,13 +47,11 @@ export const MODEL_MANIFEST = {
   clay_pot: './assets/models/props/clay_pot.glb',
   compost_crate: './assets/models/props/compost_crate.glb',
 
-  // 4 Trees + 2 WorldMap diorama parts
+  // 4 Trees
   apple_tree: './assets/models/environment/apple_tree.glb',
   lemon_tree: './assets/models/environment/lemon_tree.glb',
   pear_tree: './assets/models/environment/pear_tree.glb',
   plum_tree: './assets/models/environment/plum_tree.glb',
-  world_map_base: './assets/models/environment/world_map_base.glb',
-  world_map_regions: './assets/models/environment/world_map_regions.glb',
 };
 
 const _loader = new GLTFLoader();
@@ -715,41 +713,6 @@ export function makeTree(kind = 'apple', { height = 4.2 } = {}) {
   const { root, size } = cloneModel(key, { targetHeight: height, ground: true, centerXZ: true });
   root.size = size;
   return root;
-}
-
-export function makeWorldMap({ withRegions = true, targetWidth = 11 } = {}) {
-  const base = cloneModel('world_map_base', { targetWidth, ground: true, centerXZ: true, castShadow: false, receiveShadow: true });
-  const g = new THREE.Group();
-  g.add(base.root);
-  if (withRegions) {
-    const reg = cloneModel('world_map_regions', { ground: false, centerXZ: false, castShadow: true, receiveShadow: true });
-    reg.model.scale.copy(base.model.scale);
-    reg.model.position.copy(base.model.position);
-    reg.root.updateMatrixWorld(true);
-    const factionColors = {
-      apple: new THREE.Color('#E25B4D'),
-      lemon: new THREE.Color('#F3D15E'),
-      pear: new THREE.Color('#8CC254'),
-      plum: new THREE.Color('#935DB8'),
-    };
-    reg.model.traverse(c => {
-      if (c.isMesh && c.material) {
-        const b = new THREE.Box3().setFromObject(c);
-        const ctr = b.getCenter(new THREE.Vector3());
-        const key = Math.abs(ctr.x) >= Math.abs(ctr.z)
-          ? (ctr.x < 0 ? 'apple' : 'lemon')
-          : (ctr.z < 0 ? 'pear' : 'plum');
-        const mats = Array.isArray(c.material) ? c.material : [c.material];
-        mats.forEach(m => {
-          if (m && m.color) m.color.lerp(factionColors[key], 0.72);
-        });
-      }
-    });
-    g.add(reg.root);
-  }
-  g.size = base.size;
-  g.surfaceY = (x, z) => surfaceY(g, x, z, 0.72);
-  return g;
 }
 
 export function makeSquad(kind = 'apple', {

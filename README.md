@@ -6,7 +6,7 @@ An **Antigravity plugin** (adapted from [artemnovitckii/claude-animation-skills]
 
 | Skill | What it makes | Try it with |
 |---|---|---|
-| `/zach-d-films` | **A 3D cartoon "what if" explainer.** Uses the built-in **Fruit Wars** 3D GLB library (4 warriors + 12 halved variants, easter-egg bystander `donkey`, 6 garden weapons, 2 arenas, 4 trees, WorldMap diorama) in three.js with slow-motion impacts, sparks, a red force ripple, and captions timed to your voiceover. | `Could Apple survive the Garden Axe?` |
+| `/zach-d-films` | **A 3D cartoon "what if" explainer.** Uses the built-in **Fruit Wars** 3D GLB library (4 warriors + 12 halved variants, easter-egg bystander `donkey`, 6 garden weapons, 3 colorful garden arenas, 6 garden props, 4 trees) in three.js with slow-motion impacts, sparks, juice splashes, and captions timed to your voiceover. | `Could Apple survive the Garden Axe?` |
 | `/stick-figure` | **A stick-figure explainer reel.** A bright cartoon world, stick people with big faces, whip transitions, 1 to 2 word captions, and music and sound effects made in code. Comes with a finished 37 s example. | `Why did pirates wear eye patches?` |
 | `/minimalistic-graphics` | **Black-and-white line art.** Hairline steps rise, one white dot hops up them and gets an orbit at the top, with one quiet line of text. | `Every step feels small until you look back` |
 | `/map-route` | **A 3D map route.** A white city, a route that draws itself while the camera follows, a pin drop, an ETA that counts down and a destination card. | `Home to the gym, 2.8 km` |
@@ -91,7 +91,7 @@ The plugin ships with a canonical lore bible ([lore/FRUIT_WARS_LORE.md](lore/FRU
 - **Pear Vanguard (`#7CB342`)** — *Fertile Hills*: fortified terrace engineers (`hoe`, `rake`).
 - **Plum Shadow Clan (`#7B3FA0`)** — *Misty Lowlands*: guerrilla fog ambushers (`garden_shears`, `glass_bottle`, `stick`).
 
-Contested zones: the central **Open Field** (army clashes), the **Colosseum** (general duels), and the 26-region **Garden War Table** (`world_map_base` + `world_map_regions`).
+Contested zones: sunny **Garden Beds** (`garden_beds`), **Orchard Courtyard** (`orchard_courtyard`), **Berry Meadow** (`berry_meadow`), plus 6 garden sideline props (`wheelbarrow`, `watering_can`, `clay_pot`, `compost_crate`, `garden_bucket`, `garden_hose`).
 
 ## How it's built
 
@@ -103,7 +103,7 @@ skills/<name>/SKILL.md          Instructions the agent follows: steps, spec, tas
 skills/<name>/build.py          spec.json -> template.html -> HyperFrames -> mp4   (all quick skills)
 skills/<name>/template.html     Animation template (GSAP, or three.js for 3D)
 skills/stick-figure/engine/     Canvas engine, voice + timing tools, make.ps1 / make.sh, pirate template
-skills/zach-d-films/engine/     three.js engine + Fruit Wars GLB assets (warriors, squads, weapons, arenas, trees, WorldMap)
+skills/zach-d-films/engine/     three.js engine + Fruit Wars GLB assets (warriors, squads, weapons, garden arenas, props, trees)
 lore/FRUIT_WARS_LORE.md         Canonical 4-faction lore, Garden strategic map, and per-skill story generators
 lore/factions.json              Machine-readable faction territories, accent colors, weapons, and heights
 kit/anim.py                     Shared builder: fill template, render, snapshots, contact sheet
