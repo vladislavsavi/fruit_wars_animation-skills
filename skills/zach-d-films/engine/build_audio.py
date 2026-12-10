@@ -681,15 +681,16 @@ def main():
     print("Synthesizing epic trailer score, war drums, brass BRAAAM, ambience & SFX...")
     intro_sfx, score, amb_bus, sfx_bus = build_epic_score_and_sfx()
 
-    # Smooth vocal RMS envelope -> duck score + ambience by -8.5 dB under voice while preserving sharp SFX impacts
+    # Smooth vocal RMS envelope -> duck music clearly under voice while preserving sharp SFX impacts
     mono_vo = np.mean(np.abs(vo), axis=1)
     win = int(0.07 * SR)
     env_vo = np.convolve(mono_vo, np.ones(win, dtype=np.float32) / win, mode="same")
     duck = np.clip(env_vo / 0.055, 0.0, 1.0)
-    duck_score = (1.0 - 0.62 * duck)[:, None]
-    duck_sfx = (1.0 - 0.35 * duck)[:, None]
+    duck_score = (1.0 - 0.76 * duck)[:, None]
+    duck_amb = (1.0 - 0.62 * duck)[:, None]
+    duck_sfx = (1.0 - 0.30 * duck)[:, None]
 
-    main_mix_full = vo * 1.15 + (score + amb_bus * 0.85) * duck_score + sfx_bus * duck_sfx * 0.88
+    main_mix_full = vo * 1.24 + score * 0.55 * duck_score + amb_bus * 0.78 * duck_amb + sfx_bus * duck_sfx * 0.88
     final_mix = np.zeros((N_TOTAL, 2), dtype=np.float32)
     final_mix[:N_INTRO] = intro_sfx * 0.92
     final_mix[N_INTRO:] = main_mix_full[N_INTRO:]
