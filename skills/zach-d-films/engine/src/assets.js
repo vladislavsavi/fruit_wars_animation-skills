@@ -393,16 +393,58 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
   weaponSlot.position.set(-size.x * 0.45, size.y * 0.30, size.z * 0.16);
   body.add(weaponSlot);
 
+  // Seat pupils & highlights flush onto the sclera cornea (strictly inside eyelid shell)
+  function seatEyeSide(side, eye, pupil, highlight) {
+    if (!eye || !eye.geometry) return;
+    eye.geometry.computeBoundingBox();
+    const ebb = eye.geometry.boundingBox;
+    if (!ebb) return;
+    const ec = ebb.getCenter(new THREE.Vector3()).multiply(eye.scale).add(eye.position);
+    const Rx = Math.max(1e-4, (ebb.max.x - ebb.min.x) * 0.5 * eye.scale.x);
+    const Ry = Math.max(1e-4, (ebb.max.y - ebb.min.y) * 0.5 * eye.scale.y);
+    const Rz = Math.max(1e-4, (ebb.max.z - ebb.min.z) * 0.5 * eye.scale.z);
+
+    let dx = side === 'L' ? -0.025 : 0.025;
+    let dy = -0.0055;
+    if (pupil) {
+      pupil.scale.z = Math.min(pupil.scale.z, 0.16);
+      dx = pupil.position.x - ec.x;
+      dy = THREE.MathUtils.clamp((pupil.position.y - ec.y) - 0.0055, -0.010, 0.002);
+      const dz = Rz * Math.sqrt(Math.max(0.08, 1 - (dx / Rx) ** 2 - (dy / Ry) ** 2));
+      const N = new THREE.Vector3(dx / (Rx * Rx), dy / (Ry * Ry), dz / (Rz * Rz)).normalize();
+      pupil.position.set(ec.x + dx + N.x * 0.0016, ec.y + dy + N.y * 0.0016, ec.z + dz + N.z * 0.0016);
+      pupil.rotation.set(-Math.asin(THREE.MathUtils.clamp(N.y, -0.99, 0.99)), Math.atan2(N.x, N.z), 0);
+    }
+    if (highlight && highlight.geometry) {
+      highlight.geometry.computeBoundingBox();
+      const hbb = highlight.geometry.boundingBox;
+      if (hbb) {
+        const hiLocalCenter = hbb.getCenter(new THREE.Vector3());
+        const hiHalfZ = (hbb.max.z - hbb.min.z) * 0.5 * highlight.scale.z;
+        const curHi = hiLocalCenter.clone().multiply(highlight.scale).add(highlight.position);
+        const hDx = dx + (side === 'L' ? 0.005 : -0.005);
+        const hDy = dy - 0.009;
+        const hDz = Rz * Math.sqrt(Math.max(0.08, 1 - (hDx / Rx) ** 2 - (hDy / Ry) ** 2));
+        const hN = new THREE.Vector3(hDx / (Rx * Rx), hDy / (Ry * Ry), hDz / (Rz * Rz)).normalize();
+        const targetHi = new THREE.Vector3(ec.x + hDx, ec.y + hDy, ec.z + hDz)
+          .addScaledVector(hN, Math.max(0.0022, 0.0052 - hiHalfZ));
+        highlight.position.add(targetHi.sub(curHi));
+      }
+    }
+  }
+
   // Build centered face-rig pivots AFTER model scale & grounding are applied
-  function wrapFacePivot(mesh) {
+  function wrapFacePivot(mesh, customWorldAnchor = null) {
     if (!mesh || !mesh.parent || !mesh.geometry) return null;
     const parent = mesh.parent;
     mesh.updateMatrixWorld(true);
     mesh.geometry.computeBoundingBox();
     const bb = mesh.geometry.boundingBox;
     if (!bb) return null;
-    const worldCenter = bb.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
-    const parentLocal = parent.worldToLocal(worldCenter.clone());
+    const worldCenter = customWorldAnchor
+      ? customWorldAnchor.clone()
+      : bb.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+    const parentLocal = parent.worldToLocal(worldCenter);
     const sizeVec = bb.getSize(new THREE.Vector3());
     const pivot = new THREE.Group();
     pivot.name = `${mesh.name}_Pivot`;
@@ -417,10 +459,35 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
     };
   }
 
+  function wrapEyeGaze(pupil, highlight, eyeWorldAnchor, side) {
+    const primary = pupil || highlight;
+    if (!primary || !primary.parent || !eyeWorldAnchor) return null;
+    const parent = primary.parent;
+    parent.updateMatrixWorld(true);
+    const pivot = new THREE.Group();
+    pivot.name = `EyeGaze_${side}_Pivot`;
+    pivot.position.copy(parent.worldToLocal(eyeWorldAnchor.clone()));
+    parent.add(pivot);
+    if (pupil) pivot.attach(pupil);
+    if (highlight) pivot.attach(highlight);
+    return { pivot };
+  }
+
+  function getEyeWorldCenter(eye) {
+    if (!eye || !eye.geometry) return null;
+    eye.updateMatrixWorld(true);
+    eye.geometry.computeBoundingBox();
+    return eye.geometry.boundingBox
+      ? eye.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(eye.matrixWorld)
+      : null;
+  }
+
   const rawFaceNodes = {};
   model.traverse(c => {
     const low = c.name.toLowerCase();
-    if (/eyebrow_l$/.test(low)) rawFaceNodes.eyebrowL = c;
+    if (/eye_l$/.test(low)) rawFaceNodes.eyeL = c;
+    else if (/eye_r$/.test(low)) rawFaceNodes.eyeR = c;
+    else if (/eyebrow_l$/.test(low)) rawFaceNodes.eyebrowL = c;
     else if (/eyebrow_r$/.test(low)) rawFaceNodes.eyebrowR = c;
     else if (/eyelidupper_l$/.test(low)) rawFaceNodes.eyelidUpperL = c;
     else if (/eyelidupper_r$/.test(low)) rawFaceNodes.eyelidUpperR = c;
@@ -432,17 +499,22 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
     else if (/eyehighlight_r$/.test(low)) rawFaceNodes.highlightR = c;
   });
 
+  seatEyeSide('L', rawFaceNodes.eyeL, rawFaceNodes.pupilL, rawFaceNodes.highlightL);
+  seatEyeSide('R', rawFaceNodes.eyeR, rawFaceNodes.pupilR, rawFaceNodes.highlightR);
+  body.updateMatrixWorld(true);
+
+  const eyeWorldL = getEyeWorldCenter(rawFaceNodes.eyeL);
+  const eyeWorldR = getEyeWorldCenter(rawFaceNodes.eyeR);
+
   const facePivots = {
     eyebrowL: wrapFacePivot(rawFaceNodes.eyebrowL),
     eyebrowR: wrapFacePivot(rawFaceNodes.eyebrowR),
-    eyelidUpperL: wrapFacePivot(rawFaceNodes.eyelidUpperL),
-    eyelidUpperR: wrapFacePivot(rawFaceNodes.eyelidUpperR),
-    eyelidLowerL: wrapFacePivot(rawFaceNodes.eyelidLowerL),
-    eyelidLowerR: wrapFacePivot(rawFaceNodes.eyelidLowerR),
-    pupilL: rawFaceNodes.pupilL ? { node: rawFaceNodes.pupilL, basePos: rawFaceNodes.pupilL.position.clone() } : null,
-    pupilR: rawFaceNodes.pupilR ? { node: rawFaceNodes.pupilR, basePos: rawFaceNodes.pupilR.position.clone() } : null,
-    highlightL: rawFaceNodes.highlightL ? { node: rawFaceNodes.highlightL, basePos: rawFaceNodes.highlightL.position.clone() } : null,
-    highlightR: rawFaceNodes.highlightR ? { node: rawFaceNodes.highlightR, basePos: rawFaceNodes.highlightR.position.clone() } : null,
+    eyelidUpperL: wrapFacePivot(rawFaceNodes.eyelidUpperL, eyeWorldL),
+    eyelidUpperR: wrapFacePivot(rawFaceNodes.eyelidUpperR, eyeWorldR),
+    eyelidLowerL: wrapFacePivot(rawFaceNodes.eyelidLowerL, eyeWorldL),
+    eyelidLowerR: wrapFacePivot(rawFaceNodes.eyelidLowerR, eyeWorldR),
+    gazeL: wrapEyeGaze(rawFaceNodes.pupilL, rawFaceNodes.highlightL, eyeWorldL, 'L'),
+    gazeR: wrapEyeGaze(rawFaceNodes.pupilR, rawFaceNodes.highlightR, eyeWorldR, 'R'),
   };
 
   const defaultBlinkSeed = blinkSeed ?? (++_warriorCounter * 1.37);
@@ -478,33 +550,38 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
     let angleR = angleL;
     let liftL = Math.sin(t * 1.4 + seedVal) * 0.003;
     let liftR = liftL;
-    let squintU = 0.02;
-    let squintL = 0.02;
+    let upperRotL = -0.035;
+    let upperRotR = -0.035;
+    let lowerRotL = 0.0;
+    let lowerRotR = 0.0;
+    let lidSlant = 0.0;
     let blinkScale = 1.0;
 
     if (mood === 'fierce' || mood === 'charge') {
       angleL = angleR = 0.24 + Math.sin(t * 3.1 + seedVal) * 0.03;
       liftL = liftR = -0.016;
-      squintU = 0.14;
-      squintL = 0.12;
+      upperRotL = upperRotR = 0.035;
+      lowerRotL = lowerRotR = -0.028;
+      lidSlant = 0.04;
     } else if (mood === 'shock' || mood === 'hit') {
       angleL = angleR = -0.52 - Math.sin(t * 6.0 + seedVal) * 0.04;
       liftL = liftR = 0.042;
-      squintU = -0.18;
-      squintL = -0.10;
-      blinkScale = 0.35;
+      upperRotL = upperRotR = -0.22;
+      lowerRotL = lowerRotR = 0.05;
+      blinkScale = 0.25;
     } else if (mood === 'rally' || mood === 'proud') {
       angleL = angleR = -0.14 + Math.sin(t * 2.6 + seedVal) * 0.04;
       liftL = liftR = 0.014 + Math.sin(t * 2.6 + seedVal) * 0.005;
-      squintU = 0.01;
-      squintL = 0.03;
+      upperRotL = upperRotR = -0.075;
+      lowerRotL = lowerRotR = 0.0;
     } else if (mood === 'smirk') {
       angleL = -0.34;
       angleR = 0.18;
       liftL = 0.024;
       liftR = -0.008;
-      squintU = 0.06;
-      squintL = 0.10;
+      upperRotL = 0.02;
+      upperRotR = 0.055;
+      lowerRotL = lowerRotR = -0.025;
     }
 
     const effBlink = blink * blinkScale;
@@ -517,22 +594,23 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
     applyBrow(facePivots.eyebrowL, angleL, liftL);
     applyBrow(facePivots.eyebrowR, angleR, liftR);
 
-    const upperShift = Math.min(0.68, 0.55 * effBlink + squintU);
-    const lowerShift = Math.min(0.36, 0.25 * effBlink + squintL);
-    for (const u of [facePivots.eyelidUpperL, facePivots.eyelidUpperR]) {
-      if (u) u.pivot.position.y = u.basePos.y - u.size.y * upperShift;
+    if (facePivots.eyelidUpperL) {
+      facePivots.eyelidUpperL.pivot.rotation.set(Math.min(0.26, upperRotL + 0.24 * effBlink), 0, lidSlant);
     }
-    for (const l of [facePivots.eyelidLowerL, facePivots.eyelidLowerR]) {
-      if (l) l.pivot.position.y = l.basePos.y + l.size.y * lowerShift;
+    if (facePivots.eyelidUpperR) {
+      facePivots.eyelidUpperR.pivot.rotation.set(Math.min(0.26, upperRotR + 0.24 * effBlink), 0, -lidSlant);
+    }
+    if (facePivots.eyelidLowerL) {
+      facePivots.eyelidLowerL.pivot.rotation.set(Math.max(-0.14, lowerRotL - 0.09 * effBlink), 0, 0);
+    }
+    if (facePivots.eyelidLowerR) {
+      facePivots.eyelidLowerR.pivot.rotation.set(Math.max(-0.14, lowerRotR - 0.09 * effBlink), 0, 0);
     }
 
-    const gx = THREE.MathUtils.clamp(lookX, -1, 1) * 0.018;
-    const gy = THREE.MathUtils.clamp(lookY, -1, 1) * 0.018;
-    for (const p of [facePivots.pupilL, facePivots.pupilR, facePivots.highlightL, facePivots.highlightR]) {
-      if (p) {
-        p.node.position.x = p.basePos.x + gx;
-        p.node.position.y = p.basePos.y + gy;
-      }
+    const gazeYaw = THREE.MathUtils.clamp(lookX, -1, 1) * 0.14;
+    const gazePitch = -THREE.MathUtils.clamp(lookY, -1, 1) * 0.09;
+    for (const g of [facePivots.gazeL, facePivots.gazeR]) {
+      if (g) g.pivot.rotation.set(gazePitch, gazeYaw, 0);
     }
   }
 
@@ -705,12 +783,14 @@ export function makeHalvedFruit(kind = 'apple', variant = 1, { height = 1.45 } =
   }
   const topHalves = halfNodes.length >= 2 ? halfNodes.slice(0, 2) : model.children;
 
-  // Hide any oversized dark MouthCavity primitive that sticks outside the half's skin bounds
+  // Hide oversized dark MouthCavity & clamp eye pupil/highlight depth strictly inside sclera+eyelid shell
   for (const h of topHalves) {
     const skinBox = new THREE.Box3();
     const tmp = new THREE.Box3();
     let hasSkin = false;
     const mouthMeshes = [];
+    const eyeWhiteMeshes = [];
+    const eyeOverlayMeshes = [];
     h.traverse(c => {
       if (!c.isMesh) return;
       c.castShadow = true;
@@ -721,11 +801,62 @@ export function makeHalvedFruit(kind = 'apple', variant = 1, { height = 1.45 } =
       if (matName.toLowerCase().includes('mouthcavity') || c.name.toLowerCase().includes('mouthcavity')) {
         mouthMeshes.push(c);
       } else {
+        if (/eyewhite/i.test(matName)) eyeWhiteMeshes.push(c);
+        else if (/eyepupil/i.test(matName)) eyeOverlayMeshes.push({ mesh: c, maxNorm: 1.045 });
+        else if (/eyehighlight/i.test(matName)) eyeOverlayMeshes.push({ mesh: c, maxNorm: 1.058 });
         tmp.setFromObject(c);
         if (!hasSkin) { skinBox.copy(tmp); hasSkin = true; }
         else skinBox.union(tmp);
       }
     });
+    if (eyeWhiteMeshes.length > 0 && eyeOverlayMeshes.length > 0) {
+      // Cluster sclera vertices by side (x >= 0 vs x < 0) so multi-eye halves project each eye around its own center
+      const clusters = [];
+      for (const ew of eyeWhiteMeshes) {
+        const p = ew.geometry?.attributes?.position;
+        if (!p) continue;
+        const split = { pos: new THREE.Box3(), neg: new THREE.Box3() };
+        const v = new THREE.Vector3();
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i);
+          (v.x >= 0 ? split.pos : split.neg).expandByPoint(v);
+        }
+        for (const box of [split.pos, split.neg]) {
+          if (box.isEmpty()) continue;
+          const sz = box.getSize(new THREE.Vector3());
+          clusters.push({
+            ec: box.getCenter(new THREE.Vector3()),
+            Rx: Math.max(0.04, sz.x * 0.5),
+            Ry: Math.max(0.04, sz.y * 0.5),
+            Rz: Math.max(0.04, sz.z * 0.5),
+          });
+        }
+      }
+      if (clusters.length > 0) {
+        for (const { mesh, maxNorm } of eyeOverlayMeshes) {
+          if (!mesh.geometry?.attributes?.position) continue;
+          mesh.geometry = mesh.geometry.clone();
+          const p = mesh.geometry.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+            let best = clusters[0], bestD = Infinity;
+            for (const cl of clusters) {
+              const d2 = (vx - cl.ec.x) ** 2 + (vy - cl.ec.y) ** 2 + (vz - cl.ec.z) ** 2;
+              if (d2 < bestD) { bestD = d2; best = cl; }
+            }
+            const dx = vx - best.ec.x, dy = vy - best.ec.y, dz = vz - best.ec.z;
+            const norm = Math.sqrt((dx / best.Rx) ** 2 + (dy / best.Ry) ** 2 + (dz / best.Rz) ** 2);
+            if (norm > maxNorm) {
+              const s = maxNorm / norm;
+              p.setXYZ(i, best.ec.x + dx * s, best.ec.y + dy * s, best.ec.z + dz * s);
+            }
+          }
+          p.needsUpdate = true;
+          mesh.geometry.computeVertexNormals();
+          mesh.geometry.computeBoundingBox();
+        }
+      }
+    }
     if (hasSkin) {
       for (const mm of mouthMeshes) {
         const mb = new THREE.Box3().setFromObject(mm);
