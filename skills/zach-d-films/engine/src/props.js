@@ -42,6 +42,35 @@ export const box = (w, h, d, mat, p = [0, 0, 0], r = [0, 0, 0]) => {
   m.position.set(...p); m.rotation.set(...r); return m;
 };
 
+// Flat dark-earth Donkey hoofprint decal trail grounded on any arena terrain
+export function hoofprintTrail(arena, points, { color = 0x4b3826, size = 0.24, count = null } = {}) {
+  const grp = new THREE.Group();
+  grp.userData.ignoreSurface = true;
+  grp.userData.ignoreBounds = true;
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.96, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -1 });
+  const geo = new THREE.CylinderGeometry(size * 0.52, size * 0.56, 0.02, 12);
+  const items = [];
+  const limit = count ?? points.length;
+  for (let i = 0; i < Math.min(limit, points.length); i++) {
+    const [x, z, yaw = 0] = points[i];
+    const m = new THREE.Mesh(geo, mat);
+    const y = arena ? arena.surfaceY(x, z) : 0;
+    m.position.set(x, y + 0.012, z);
+    m.scale.set(0.86, 1.0, 1.15);
+    m.rotation.y = yaw;
+    m.receiveShadow = true;
+    m.userData.ignoreSurface = true;
+    m.userData.ignoreBounds = true;
+    grp.add(m);
+    items.push(m);
+  }
+  grp.setProgress = (p = 1) => {
+    const show = Math.round(THREE.MathUtils.clamp(p, 0, 1) * items.length);
+    items.forEach((m, idx) => { m.visible = idx < show; });
+  };
+  return grp;
+}
+
 // ---------- Fruit Wars weapons (loaded from GLB) ----------
 export const gardenAxe = (opts) => makeWeapon('garden_axe', opts);
 export const gardenShears = (opts) => makeWeapon('garden_shears', opts);

@@ -1531,6 +1531,21 @@ export function makeDonkey({ height = 2.4 } = {}) {
   const earR = model.getObjectByName('DonkeyEar_R');
   const tail = model.getObjectByName('DonkeyTail');
 
+  // Optional fur-toned eyelid flaps placed cleanly over (x=±0.190, y=0.491, z=0.458) for Ep 10 blink
+  let lidL = null;
+  let lidR = null;
+  if (head) {
+    const lidMat = new THREE.MeshStandardMaterial({ color: 0x8e867c, roughness: 0.92, metalness: 0.0 });
+    const lidGeo = new THREE.BoxGeometry(0.090, 0.056, 0.038);
+    lidL = new THREE.Mesh(lidGeo, lidMat);
+    lidL.position.set(0.190, 0.491, 0.456);
+    lidL.visible = false;
+    lidR = new THREE.Mesh(lidGeo, lidMat);
+    lidR.position.set(-0.190, 0.491, 0.456);
+    lidR.visible = false;
+    head.add(lidL, lidR);
+  }
+
   const restHead = head ? head.rotation.clone() : new THREE.Euler();
   const restEarL = earL ? earL.rotation.clone() : new THREE.Euler();
   const restEarR = earR ? earR.rotation.clone() : new THREE.Euler();
@@ -1543,7 +1558,7 @@ export function makeDonkey({ height = 2.4 } = {}) {
     return root;
   }
 
-  function watch(t, { terrain = null, x = null, z = null, lookAt = null, bodyOffsetYaw = 0.26, reactTime = null, seed = 1 } = {}) {
+  function watch(t, { terrain = null, x = null, z = null, lookAt = null, bodyOffsetYaw = 0.26, reactTime = null, seed = 1, blink = 0 } = {}) {
     if (x !== null && z !== null) {
       placeOn(terrain, x, z);
     }
@@ -1576,6 +1591,16 @@ export function makeDonkey({ height = 2.4 } = {}) {
         restHead.y + headYaw,
         restHead.z + tiltZ + react * 0.14
       );
+    }
+    const bl = THREE.MathUtils.clamp(blink, 0, 1);
+    if (lidL && lidR) {
+      const show = bl > 0.05;
+      lidL.visible = show;
+      lidR.visible = show;
+      if (show) {
+        lidL.scale.set(1, 0.1 + bl * 0.95, 1);
+        lidR.scale.set(1, 0.1 + bl * 0.95, 1);
+      }
     }
 
     const sy = 1 + Math.sin(t * 1.85 + seed) * 0.012;

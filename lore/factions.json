@@ -10,16 +10,55 @@
   "audioMix": {
     "sampleRate": 44100,
     "channels": 2,
-    "voiceGain": 1.24,
-    "musicGain": 0.55,
-    "ambienceGain": 0.78,
-    "sfxGain": 0.88,
-    "duckThreshold": 0.055,
-    "duckMusic": 0.76,
-    "duckAmbience": 0.62,
-    "duckSfx": 0.30,
+    "voiceGain": 1.25,
+    "musicGain": 0.24,
+    "ambienceGain": 0.18,
+    "sfxGain": 0.35,
+    "duckThreshold": 0.045,
+    "duckMusic": 0.68,
+    "duckAmbience": 0.65,
+    "duckSfx": 0.25,
     "loudnorm": "loudnorm=I=-14:TP=-1.5:LRA=11",
     "aacBitrate": "192k"
+  },
+  "geminiVoiceCast": {
+    "narrator": {
+      "voice": "Charon",
+      "style": "warm cinematic animated adventure storyteller, deep clear resonant narrator, engaging documentary pacing"
+    },
+    "crisp": {
+      "voice": "Orus",
+      "style": "heroic firm armored army general, resolute commanding battlefield voice"
+    },
+    "zest": {
+      "voice": "Fenrir",
+      "style": "fast excitable aggressive raider commander, sharp energetic delivery"
+    },
+    "bosc": {
+      "voice": "Sadaltager",
+      "style": "calm composed British tactical engineer commander, precise measured delivery"
+    },
+    "damson": {
+      "voice": "Algenib",
+      "style": "smooth gravelly cunning shadow mastermind, slow ominous calculating tone"
+    },
+    "soldier_apple": {
+      "voice": "Iapetus",
+      "style": "urgent brave frontline soldier calling out clearly"
+    },
+    "soldier_lemon": {
+      "voice": "Puck",
+      "style": "brash quick-tongued citrus raider scout"
+    },
+    "soldier_pear": {
+      "voice": "Schedar",
+      "style": "alert disciplined engineering scout reporting urgently"
+    },
+    "soldier_plum": {
+      "voice": "Kore",
+      "style": "cool sharp stealthy shadow scout reporting in a low confident voice"
+    },
+    "donkey": null
   },
   "voiceCast": {
     "narrator": {
