@@ -2,6 +2,8 @@
 
 > **Core Premise (Война за Огород):**  
 > Four distinct fruit species (**Apple, Lemon, Pear, Plum**) are warring military factions fighting for territorial control of **the Garden (Огород)**. Every species is not a lone mascot, but an entire **army** made up of **rank-and-file soldiers (солдаты)** and commanding **generals (генералы)** fighting across 26 contested regions.
+>
+> **Story arc & episode log:** see [STORY_LOG.md](STORY_LOG.md) — Season 1 «Последний урожай», recurring characters, canon facts, and engine backlog. Read it before writing any Fruit Wars reel and append new canon after each finished episode.
 
 ---
 

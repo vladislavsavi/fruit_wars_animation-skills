@@ -52,7 +52,7 @@ Needs ffmpeg, Node.js 18+, and Python 3.10–3.13 (for Kokoro voice + Parakeet a
 | `src/main.js` | Preloads `REQUIRED_ASSETS`, sets up renderer, sky, lighting, depth of field, bloom, grade, and `window.renderAt(t)`. |
 
 ## Steps
-1. **Script.** Read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` when creating Fruit Wars stories (use canonical faction territories, generals vs. soldiers, doctrines, and signature weapons; showcase armies with `makeSquad`). Use the user's script, or draft one in the format: "If you…" hook, "some people think…", a "But" twist, examples that build, the mechanism, a payoff that answers the hook. About 2.5 words a second (70 to 90 words for 30 s). Check the facts.
+1. **Script.** Read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md`, `<SKILL_DIR>/../../lore/STORY_LOG.md` (season arc, episode statuses, canon facts) and `<SKILL_DIR>/../../lore/factions.json` via `read_file` when creating Fruit Wars stories; after rendering an episode, update its status and add new canon facts to `STORY_LOG.md` (use canonical faction territories, generals vs. soldiers, doctrines, and signature weapons; showcase armies with `makeSquad`). Use the user's script, or draft one in the format: "If you…" hook, "some people think…", a "But" twist, examples that build, the mechanism, a payoff that answers the hook. About 2.5 words a second (70 to 90 words for 30 s). Check the facts.
 2. **Project.** Copy the engine to a new folder (`<project>` must not exist yet) and link the shared packages:
    ```bash
    cp -R "$SKILL_DIR/engine" <project> && ln -s "$KIT/node_modules" <project>/node_modules
