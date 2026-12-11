@@ -14,6 +14,12 @@ function ensureMediaToolsOnPath() {
   };
   if (ok('ffmpeg') && ok('ffprobe')) return;
 
+  if (process.platform === 'darwin') {
+    const cur = (process.env.PATH || '').split(':').filter(Boolean);
+    process.env.PATH = [...new Set(['/opt/homebrew/bin', '/usr/local/bin', ...cur])].join(':');
+    if (ok('ffmpeg') && ok('ffprobe')) return;
+  }
+
   if (process.platform === 'win32') {
     const ps = spawnSync(
       'powershell',

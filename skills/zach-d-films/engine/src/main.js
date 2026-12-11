@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as shotsMod from './shots.js';
-import { preloadAssets } from './assets.js';
+import { preloadAssets, enforceSingleFactionGeneralHeadwear } from './assets.js';
 import { glowTexture, rng } from './textures.js';
 const { SHOTS, CAPTIONS, DURATION, FADES } = shotsMod;
 const REQUIRED_ASSETS = shotsMod.REQUIRED_ASSETS ?? null;
@@ -341,7 +341,11 @@ const fadeEl = document.getElementById('fade');
 const hud = document.getElementById('hud');
 const built = new Map();
 function getShot(i) {
-  if (!built.has(i)) built.set(i, SHOTS[i].build({ makeStage, W, H }));
+  if (!built.has(i)) {
+    const shot = SHOTS[i].build({ makeStage, W, H });
+    if (shot?.scene) enforceSingleFactionGeneralHeadwear(shot.scene);
+    built.set(i, shot);
+  }
   return built.get(i);
 }
 

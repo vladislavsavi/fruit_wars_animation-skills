@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
   try { p = path.resolve(ROOT, '.' + path.posix.normalize('/' + decodeURIComponent(req.url.split('?')[0]))); } catch { res.writeHead(400); res.end(); return; }
   // only serve files inside the engine folder
   if (p.includes('\0') || (p !== ROOT && !p.startsWith(ROOT + path.sep))) { res.writeHead(403); res.end(); return; }
-  fs.readFile(p, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(d); });
+  fs.readFile(p, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream', 'content-length': d.length }); res.end(d); });
 }).listen(0, '127.0.0.1'); // loopback only: the render server never needs to be reachable from the network
 if (!server.listening) await new Promise((ok, fail) => { server.once('listening', ok); server.once('error', fail); });
 const port = server.address().port;

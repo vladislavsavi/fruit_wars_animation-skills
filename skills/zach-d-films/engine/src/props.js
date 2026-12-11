@@ -16,6 +16,9 @@ import {
   makeSquad,
   makeDonkey,
   resolveCollisions,
+  CLIP_STRIKE_APEX,
+  strikeTimeFor,
+  findWeaponHit,
 } from './assets.js';
 
 export {
@@ -34,6 +37,9 @@ export {
   makeSquad,
   makeDonkey,
   resolveCollisions,
+  CLIP_STRIKE_APEX,
+  strikeTimeFor,
+  findWeaponHit,
 };
 
 export const shadow = o => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };
@@ -101,28 +107,39 @@ export function glowSprite(color = 0xffffff, size = 1) {
 }
 
 // deterministic spark burst: update(dt since burst)
-export function sparks(count = 60, { speed = 2.5, spread = 1, gravity = -6, life = 0.6, color = [1, 0.75, 0.3], size = 0.02, seed = 9, dir = new THREE.Vector3(0, 0, 1) } = {}) {
+export function sparks(count = 60, { speed = 2.5, spread = 1, gravity = -6, life = 0.6, color = [1, 0.75, 0.3], size = 0.02, seed = 9, dir = new THREE.Vector3(0, 0, 1), additive = true, brightness = null } = {}) {
   const r = rng(seed);
   _glow = _glow || glowTexture();
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mat = new THREE.PointsMaterial({ size, map: _glow, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+  const mat = new THREE.PointsMaterial({
+    size, map: _glow, vertexColors: true,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    transparent: true, depthWrite: false, toneMapped: !additive,
+  });
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
   const V = [], Lf = [];
   const d = dir.clone().normalize();
+  const gain = brightness ?? (additive ? 3.0 : 1.15);
   for (let i = 0; i < count; i++) {
     const v = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(spread).add(d).normalize().multiplyScalar(speed * (0.3 + r() * 0.9));
     V.push(v); Lf.push(life * (0.4 + r() * 0.8));
   }
   pts.update = (t) => {
+    let maxA = 0;
     for (let i = 0; i < count; i++) {
       const tt = Math.max(0, t), v = V[i];
       pos[i * 3] = v.x * tt; pos[i * 3 + 1] = v.y * tt + 0.5 * gravity * tt * tt; pos[i * 3 + 2] = v.z * tt;
       const a = t < 0 ? 0 : Math.max(0, 1 - tt / Lf[i]);
-      col[i * 3] = color[0] * a * 3; col[i * 3 + 1] = color[1] * a * 3; col[i * 3 + 2] = color[2] * a * 3;
+      if (a > maxA) maxA = a;
+      col[i * 3] = color[0] * (additive ? a * gain : gain);
+      col[i * 3 + 1] = color[1] * (additive ? a * gain : gain);
+      col[i * 3 + 2] = color[2] * (additive ? a * gain : gain);
     }
+    if (!additive) mat.opacity = Math.min(1, maxA * 1.15);
+    pts.visible = t >= 0 && maxA > 0.01;
     geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
   };
   pts.update(-1);
@@ -160,7 +177,121 @@ const JUICE_RGB = {
 // fruit-colored juice droplet burst: update(dt since impact)
 export function juiceSplash(kind = 'apple', count = 80, { seed = 23, speed = 2.8, spread = 1.4, gravity = -7.5, life = 0.75, size = 0.045, dir = new THREE.Vector3(0, 0.6, 0.2) } = {}) {
   const rgb = JUICE_RGB[kind] || JUICE_RGB.apple;
-  return sparks(count, { speed, spread, gravity, life, color: rgb, size, seed, dir });
+  return sparks(count, { speed, spread, gravity, life, color: rgb, size, seed, dir, additive: false, brightness: 1.0 });
+}
+
+// Multi-layered colorful battle impact burst (golden steel sparks + faction juice + bright flash)
+// Avoids circular ring overlays; call group.update(t - tImpact) every frame.
+export function hitBurst(targetKind = 'apple', {
+  sparkCount = 120,
+  juiceCount = 90,
+  emberCount = 45,
+  flashColor = 0xffc857,
+  flashSize = 0.85,
+  speed = 3.1,
+  spread = 1.55,
+  seed = 17,
+  dir = new THREE.Vector3(0.4, 0.65, 0.25),
+} = {}) {
+  const grp = new THREE.Group();
+  grp.userData.ignoreSurface = true;
+  grp.userData.ignoreBounds = true;
+
+  const goldSparks = sparks(sparkCount, {
+    speed: speed * 1.15, spread, gravity: -4.2, life: 0.78, size: 0.095,
+    seed, color: [1.0, 0.76, 0.22], dir,
+  });
+  const juice = juiceSplash(targetKind, juiceCount, {
+    speed: speed * 0.92, spread: spread * 0.95, gravity: -7.4, life: 0.82, size: 0.125,
+    seed: seed + 31, dir,
+  });
+  const embers = sparks(emberCount, {
+    speed: speed * 1.35, spread: spread * 1.2, gravity: -1.8, life: 0.95, size: 0.075,
+    seed: seed + 67, color: [1.0, 0.95, 0.72], dir: new THREE.Vector3(0, 1, 0),
+  });
+  const flash = glowSprite(flashColor, flashSize);
+  flash.material.opacity = 0;
+
+  grp.add(goldSparks, juice, embers, flash);
+  grp.update = (dt) => {
+    goldSparks.update(dt);
+    juice.update(dt);
+    embers.update(dt);
+    if (dt >= 0 && dt < 0.28) {
+      const k = dt / 0.28;
+      const env = Math.sin(k * Math.PI) * (1 - k * 0.35);
+      flash.visible = true;
+      flash.scale.setScalar(flashSize * (0.45 + k * 0.95));
+      flash.material.opacity = env * 0.95;
+    } else {
+      flash.visible = false;
+      flash.material.opacity = 0;
+    }
+  };
+  grp.update(-1);
+  return grp;
+}
+
+// Expressive 1v1 combat choreography: windup crouch -> leap/lunge -> heavy swing -> hit recoil/knockback
+export function animateDuel(wt, attacker, defender, {
+  terrain = null,
+  tImpact = 1.0,
+  attackerStart = [-1.4, 0],
+  attackerEnd = [-0.45, 0],
+  defenderPos = [0.65, 0],
+  attackerYaw = Math.PI / 2,
+  defenderYaw = -Math.PI / 2,
+  leapHeight = 0.42,
+  knockbackDist = 0.45,
+} = {}) {
+  const tWindup = Math.max(0.15, tImpact - 0.55);
+  const atkDirX = Math.sin(attackerYaw), atkDirZ = Math.cos(attackerYaw);
+
+  if (wt < tWindup) {
+    const k = Math.min(1, wt / Math.max(1e-4, tWindup));
+    const ax = attackerStart[0] + (attackerEnd[0] - attackerStart[0]) * k * 0.25;
+    const az = attackerStart[1] + (attackerEnd[1] - attackerStart[1]) * k * 0.25;
+    attacker.placeOn(terrain, ax, az, attackerYaw);
+    attacker.setPose({ leanX: -0.18 * k, squash: 1 - 0.14 * k });
+    attacker.animate('Walk', wt, { speed: 1.8, loop: true });
+    attacker.updateFace(wt, { mood: 'fierce' });
+  } else if (wt < tImpact) {
+    const k = (wt - tWindup) / Math.max(1e-4, tImpact - tWindup);
+    const ease = k * k * (3 - 2 * k);
+    const ax = attackerStart[0] + (attackerEnd[0] - attackerStart[0]) * (0.25 + 0.75 * ease);
+    const az = attackerStart[1] + (attackerEnd[1] - attackerStart[1]) * (0.25 + 0.75 * ease);
+    const arc = Math.sin(k * Math.PI) * leapHeight;
+    attacker.placeOn(terrain, ax, az, attackerYaw, arc);
+    attacker.setPose({ leanX: 0.28 * ease, squash: 1 + Math.sin(k * Math.PI) * 0.14 });
+    attacker.animate(k < 0.48 ? 'Jump' : 'SwingHeavy', wt - tWindup, { speed: 1.4, loop: false });
+    attacker.updateFace(wt, { mood: k < 0.45 ? 'rally' : 'fierce' });
+  } else {
+    const dt = wt - tImpact;
+    const follow = Math.exp(-dt * 4.5);
+    attacker.placeOn(terrain, attackerEnd[0], attackerEnd[1], attackerYaw);
+    attacker.setPose({ leanX: 0.26 * follow, squash: 1 - 0.10 * follow });
+    attacker.animate('SwingHeavy', wt - tWindup, { speed: 1.15, loop: false });
+    attacker.updateFace(wt, { mood: 'fierce' });
+  }
+
+  if (defender) {
+    if (wt < tImpact) {
+      defender.placeOn(terrain, defenderPos[0], defenderPos[1], defenderYaw);
+      defender.setPose({ leanX: 0.08 * Math.sin(wt * 4.0) });
+      defender.animate(wt > tImpact - 0.3 ? 'Shove' : 'Idle', wt, { speed: 1.25, loop: true });
+      defender.updateFace(wt, { mood: wt > tImpact - 0.25 ? 'shock' : 'fierce' });
+    } else {
+      const dt = wt - tImpact;
+      const kb = 1 - Math.exp(-dt * 6.5);
+      const rec = Math.exp(-dt * 3.8);
+      const dx = defenderPos[0] + atkDirX * knockbackDist * kb;
+      const dz = defenderPos[1] + atkDirZ * knockbackDist * kb;
+      defender.placeOn(terrain, dx, dz, defenderYaw);
+      defender.setPose({ leanX: -0.34 * rec, leanZ: 0.14 * rec, squash: 1 - 0.16 * rec });
+      defender.animate('Hit', dt, { speed: 1.2, loop: false });
+      defender.updateFace(wt, { mood: 'shock' });
+    }
+  }
 }
 
 // expanding ground shockwave dust ring: update(dt since slam, maxRadius)

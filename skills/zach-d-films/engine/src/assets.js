@@ -1,6 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { glowTexture, rng } from './textures.js';
+
+export const CLIP_STRIKE_APEX = {
+  SwingHeavy: 0.80,
+  Swing: 0.32,
+  Shove: 0.32,
+};
+
+export function strikeTimeFor(clipName = 'SwingHeavy', clipStartWt = 0, speed = 1.0) {
+  const apex = CLIP_STRIKE_APEX[clipName] ?? 0.80;
+  return clipStartWt + apex / Math.max(1e-3, speed);
+}
 
 export const MODEL_MANIFEST = {
   // 4 Fruit Warriors
@@ -233,7 +245,7 @@ export function cloneModel(keyOrPath, {
   return { root, model, size: finalSize, box: finalBox, scale, offset: model.position.clone(), animations: gltf.animations || [] };
 }
 
-export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = null } = {}) {
+export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = null, isGeneral = false } = {}) {
   const gltf = getGltf(kind);
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -690,6 +702,14 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
     return weaponObj;
   }
 
+  function removeCrown() {
+    for (const ch of [...crownSocket.children]) {
+      if (ch.userData?.isHeadwear || ch.userData?.isGear) crownSocket.remove(ch);
+    }
+    root.userData.hasHeadwear = false;
+    root.userData.isGeneral = false;
+  }
+
   function attachCrown(gearOrKey, { scale: gearScale = 1.0, pos = [0, 0, 0], rot = [0, 0, 0] } = {}) {
     let g = gearOrKey;
     if (typeof gearOrKey === 'string') {
@@ -697,6 +717,7 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
       g = makeGear(gearOrKey);
     }
     if (!g) return null;
+    removeCrown();
     g.updateMatrixWorld(true);
     const gBox = new THREE.Box3().setFromObject(g);
     const helmWidthX = Math.max(1e-4, gBox.max.x - gBox.min.x);
@@ -712,9 +733,22 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
       }
     });
     g.userData.isGear = true;
+    g.userData.isHeadwear = true;
     g.userData.isWeapon = false;
+    root.userData.hasHeadwear = true;
+    root.userData.isGeneral = true;
     return g;
   }
+
+  root.userData.crownSocket = crownSocket;
+  root.userData.removeCrown = removeCrown;
+  root.userData.hasHeadwear = false;
+  root.userData.isGeneral = Boolean(isGeneral);
+
+  let _warnedGeneralLimb = false;
+  const isProtectedGeneral = () => Boolean(
+    root.userData.isGeneral || root.userData.isSquadGeneral || root.userData.hasHeadwear
+  );
 
   function attachShield(gearOrKey, { scale: gearScale = 1.0, pos = [0, 0, 0], rot = [0, 0, 0] } = {}) {
     let g = gearOrKey;
@@ -751,13 +785,226 @@ export function makeFruitWarrior(kind = 'apple', { height = 1.45, blinkSeed = nu
     return hitMesh;
   }
 
-  return {
+  // Index body and limb mesh groups for physical hit detection & limb severing
+  const partMeshes = { Body: [], Arm_L: [], Arm_R: [], Leg_L: [], Leg_R: [] };
+  model.traverse(c => {
+    if (!c.isMesh) return;
+    const low = c.name.toLowerCase();
+    if (low.includes('mouth')) return;
+    if (low.includes('body')) partMeshes.Body.push(c);
+    else if (/(arm_l|palm_l|thumb_l|finger_l)/i.test(low)) partMeshes.Arm_L.push(c);
+    else if (/(arm_r|palm_r|thumb_r|finger_r)/i.test(low)) partMeshes.Arm_R.push(c);
+    else if (/(leg_l|foot_l)/i.test(low)) partMeshes.Leg_L.push(c);
+    else if (/(leg_r|foot_r)/i.test(low)) partMeshes.Leg_R.push(c);
+  });
+
+  function getAttachedWeapons() {
+    const out = [];
+    for (const sock of [socketR, socketL, weaponSlot]) {
+      if (!sock) continue;
+      for (const ch of sock.children) {
+        if (ch?.userData?.isWeapon !== false) out.push(ch);
+      }
+    }
+    return out;
+  }
+
+  function updateHierarchyWorld(obj) {
+    let top = obj;
+    while (top.parent) top = top.parent;
+    top.updateMatrixWorld(true);
+  }
+
+  function getWeaponStrikePoints() {
+    updateHierarchyWorld(root);
+    const pts = [];
+    const weapons = getAttachedWeapons();
+    if (weapons.length > 0) {
+      for (const w of weapons) {
+        w.updateMatrixWorld(true);
+        let lb = w.userData?.localStrikeBox;
+        if (!lb) {
+          // Fallback: compute local bounds once
+          const inv = new THREE.Matrix4().copy(w.matrixWorld).invert();
+          lb = new THREE.Box3();
+          const tmpB = new THREE.Box3();
+          w.traverse(m => {
+            if (!m.isMesh || !m.geometry) return;
+            m.geometry.computeBoundingBox();
+            if (!m.geometry.boundingBox) return;
+            tmpB.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+            lb.union(tmpB);
+          });
+          w.userData.localStrikeBox = lb;
+        }
+        const min = lb.min, max = lb.max;
+        const midX = (min.x + max.x) * 0.5;
+        const midZ = (min.z + max.z) * 0.5;
+        // Sample along the striking head / blade (top 60%..100% of weapon length + blade overhang)
+        for (const frac of [0.60, 0.72, 0.84, 0.94, 1.0]) {
+          pts.push(new THREE.Vector3(midX, min.y + (max.y - min.y) * frac, midZ).applyMatrix4(w.matrixWorld));
+        }
+        if (Math.abs(min.z) > 0.10 || Math.abs(max.x - min.x) > 0.16) {
+          pts.push(new THREE.Vector3(min.x * 0.75, max.y * 0.88, min.z * 0.78).applyMatrix4(w.matrixWorld));
+          pts.push(new THREE.Vector3(max.x * 0.75, max.y * 0.88, min.z * 0.78).applyMatrix4(w.matrixWorld));
+        }
+      }
+      return pts;
+    }
+    // Unarmed punch/kick strike fallback
+    if (handR) pts.push(handR.getWorldPosition(new THREE.Vector3()));
+    if (handL) pts.push(handL.getWorldPosition(new THREE.Vector3()));
+    return pts;
+  }
+
+  function getPartWorldBox(partName = 'Body') {
+    updateHierarchyWorld(root);
+    const list = partMeshes[partName] || partMeshes.Body;
+    const box = new THREE.Box3();
+    const tmp = new THREE.Box3();
+    let has = false;
+    for (const m of list) {
+      if (!m || !m.geometry) continue;
+      m.geometry.computeBoundingBox();
+      if (!m.geometry.boundingBox) continue;
+      tmp.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+      if (!has) { box.copy(tmp); has = true; }
+      else box.union(tmp);
+    }
+    if (!has) {
+      const c = new THREE.Vector3();
+      hitMesh.getWorldPosition(c);
+      box.setFromCenterAndSize(c, new THREE.Vector3(bodyRadius * 1.6, size.y * 0.7, bodyRadius * 1.6));
+    }
+    const center = box.getCenter(new THREE.Vector3());
+    const sz = box.getSize(new THREE.Vector3());
+    return { box, center, radius: sz.length() * 0.5 };
+  }
+
+  const severedLimbs = new Map();
+  function setOriginalLimbVisible(partKey, vis) {
+    const meshes = partMeshes[partKey] || [];
+    for (const m of meshes) m.visible = vis;
+    if (partKey === 'Arm_L') {
+      if (socketL) socketL.visible = vis;
+      if (shieldSocket) shieldSocket.visible = vis;
+    } else if (partKey === 'Arm_R') {
+      if (socketR) socketR.visible = vis;
+    }
+  }
+
+  function updateLimbSever(partKey = 'Arm_L', dt = -1, {
+    dir = null,
+    speed = 1.65,
+    upSpeed = 1.55,
+    gravity = 7.8,
+    spin = 4.2,
+    floorY = 0,
+  } = {}) {
+    if (isProtectedGeneral()) {
+      if (dt >= 0 && !_warnedGeneralLimb) {
+        _warnedGeneralLimb = true;
+        console.warn(`[FruitWars] Blocked limb severing on "${kind}" general: generals must never have limbs severed.`);
+      }
+      setOriginalLimbVisible(partKey, true);
+      const existing = severedLimbs.get(partKey);
+      if (existing) existing.group.visible = false;
+      return null;
+    }
+    if (!partMeshes[partKey] || partMeshes[partKey].length === 0) return null;
+    if (dt < 0) {
+      setOriginalLimbVisible(partKey, true);
+      const existing = severedLimbs.get(partKey);
+      if (existing) existing.group.visible = false;
+      return null;
+    }
+
+    let state = severedLimbs.get(partKey);
+    if (!state) {
+      setOriginalLimbVisible(partKey, true);
+      updateHierarchyWorld(root);
+      const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      const pivotWorld = getPartWorldBox(partKey).center;
+      const pivotLocal = pivotWorld.clone().applyMatrix4(invRoot);
+
+      const group = new THREE.Group();
+      group.position.copy(pivotLocal);
+      const cloneSubtree = (srcObj) => {
+        const clone = srcObj.clone(true);
+        srcObj.updateMatrixWorld(true);
+        const relMat = new THREE.Matrix4().multiplyMatrices(invRoot, srcObj.matrixWorld);
+        const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
+        relMat.decompose(pos, quat, scl);
+        clone.position.copy(pos.sub(pivotLocal));
+        clone.quaternion.copy(quat);
+        clone.scale.copy(scl);
+        clone.visible = true;
+        group.add(clone);
+      };
+
+      for (const m of partMeshes[partKey]) cloneSubtree(m);
+      if (partKey === 'Arm_L') {
+        for (const sock of [socketL, shieldSocket]) {
+          if (sock) for (const ch of sock.children) cloneSubtree(ch);
+        }
+      } else if (partKey === 'Arm_R' && socketR) {
+        for (const ch of socketR.children) cloneSubtree(ch);
+      }
+
+      root.add(group);
+      const sideSign = partKey.endsWith('_L') ? -1 : 1;
+      const defaultDir = new THREE.Vector3(sideSign * 0.75, 0.55, 0.45).normalize();
+      state = { group, pivotLocal, defaultDir };
+      severedLimbs.set(partKey, state);
+    }
+
+    setOriginalLimbVisible(partKey, false);
+    state.group.visible = true;
+    const flyDir = (dir ? (Array.isArray(dir) ? new THREE.Vector3(...dir) : dir.clone()) : state.defaultDir.clone()).normalize();
+    const tSec = Math.max(0, dt);
+    const x = state.pivotLocal.x + flyDir.x * speed * tSec;
+    const z = state.pivotLocal.z + flyDir.z * speed * tSec;
+    const yRaw = state.pivotLocal.y + (upSpeed + flyDir.y * 0.8) * tSec - 0.5 * gravity * tSec * tSec;
+    const yFloor = floorY + 0.08;
+    const y = yRaw < yFloor ? yFloor + Math.abs(yRaw - yFloor) * 0.22 * Math.exp(-tSec * 2.5) : yRaw;
+    state.group.position.set(x, y, z);
+    const sgn = partKey.endsWith('_L') ? -1 : 1;
+    state.group.rotation.set(tSec * spin * 0.9, tSec * spin * 0.6 * sgn, tSec * spin * 1.15 * sgn);
+    return state.group;
+  }
+
+  function updateLimbSeverOnHit(wt, attacker, stepFn, opts = {}) {
+    if (isProtectedGeneral()) {
+      if (!_warnedGeneralLimb) {
+        _warnedGeneralLimb = true;
+        console.warn(`[FruitWars] Blocked limb severing on "${kind}" general: generals must never have limbs severed.`);
+      }
+      return { hit: false, blockedByGeneralImmunity: true, tHit: Infinity, hitPoint: null, part: null, dir: new THREE.Vector3(1, 0, 0) };
+    }
+    const parts = opts.part && opts.part !== 'auto'
+      ? [opts.part]
+      : ['Arm_L', 'Arm_R', 'Leg_L', 'Leg_R'];
+    const res = findWeaponHit(attacker, api, stepFn, { ...opts, parts, currentWt: wt });
+    const severedPart = res.hit ? (res.part || parts[0]) : parts[0];
+    if (res.hit && wt >= res.tHit && !severedLimbs.has(severedPart)) {
+      // Pose exact moment of impact once so the severed limb originates seamlessly at hit position
+      stepFn(res.tHit);
+      updateLimbSever(severedPart, 0, { ...opts, dir: opts.dir || res.dir });
+      stepFn(wt);
+    }
+    updateLimbSever(severedPart, res.hit ? wt - res.tHit : -1, { ...opts, dir: opts.dir || res.dir });
+    return res;
+  }
+
+  const api = {
     root, body, model, size, scale, baseModelPos,
     bodyRadius, fullRadius,
     clips: Object.keys(clips), mixer,
     handR, handL, socketR, socketL, crownSocket, shieldSocket, weaponSlot, hitMesh, facePivots,
-    animate, setPose, updateFace, attachWeapon, attachCrown, attachShield, placeOn, getHitMesh,
+    animate, setPose, updateFace, attachWeapon, attachCrown, removeCrown, attachShield, placeOn, getHitMesh,
+    getAttachedWeapons, getWeaponStrikePoints, getPartWorldBox, updateLimbSever, updateLimbSeverOnHit,
   };
+  return api;
 }
 
 export function makeHalvedFruit(kind = 'apple', variant = 1, { height = 1.45 } = {}) {
@@ -945,9 +1192,14 @@ export function makeHalvedFruit(kind = 'apple', variant = 1, { height = 1.45 } =
   return { root, model, pivots, parts: topHalves, setPhysics, setSplit };
 }
 
-export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.45, weapon = null, weaponScale = 1.0 } = {}) {
+export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.45, weapon = null, weaponScale = 1.0, isGeneral = false } = {}) {
   const root = new THREE.Group();
-  const intact = makeFruitWarrior(kind, { height });
+  const intact = makeFruitWarrior(kind, { height, isGeneral });
+  let _warnedGeneralSlice = false;
+  const isProtectedGeneral = () => Boolean(
+    intact.root.userData.isGeneral || intact.root.userData.isSquadGeneral ||
+    intact.root.userData.hasHeadwear || root.userData.isGeneral
+  );
   let heldWeapon = null;
   let droppedWeapon = null;
   if (weapon) {
@@ -977,6 +1229,13 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
     spin = 2.5,
     splitDirs = null,
   } = {}) {
+    if (isProtectedGeneral()) {
+      if (t >= tImpact && !_warnedGeneralSlice) {
+        _warnedGeneralSlice = true;
+        console.warn(`[FruitWars] Blocked slicing on "${kind}" general: generals must never be sliced in half.`);
+      }
+      tImpact = Infinity;
+    }
     if (t < tImpact) {
       intact.root.visible = true;
       halved.root.visible = false;
@@ -1026,11 +1285,32 @@ export function makeSliceableWarrior(kind = 'apple', { variant = 1, height = 1.4
     return root;
   }
 
+  function updateSliceOnHit(wt, attacker, stepFn, opts = {}) {
+    if (isProtectedGeneral()) {
+      if (!_warnedGeneralSlice) {
+        _warnedGeneralSlice = true;
+        console.warn(`[FruitWars] Blocked slicing on "${kind}" general: generals must never be sliced in half.`);
+      }
+      updateSlice(wt, Infinity, { hitPreLead: 0, ...opts });
+      return { hit: false, blockedByGeneralImmunity: true, tHit: Infinity, hitPoint: null, part: null, dir: new THREE.Vector3(1, 0, 0) };
+    }
+    const parts = opts.parts || ['Body'];
+    const res = findWeaponHit(attacker, intact, stepFn, { ...opts, parts, currentWt: wt });
+    const sliceOpts = { hitPreLead: 0, ...opts };
+    updateSlice(wt, res.hit ? res.tHit : Infinity, sliceOpts);
+    return res;
+  }
+
   return {
     root, intact, halved, droppedWeapon,
     bodyRadius: intact.bodyRadius, fullRadius: intact.fullRadius,
-    updateSlice, placeOn, getHitMesh: intact.getHitMesh,
+    updateSlice, updateSliceOnHit, placeOn, getHitMesh: intact.getHitMesh,
+    getPartWorldBox: intact.getPartWorldBox,
+    getWeaponStrikePoints: intact.getWeaponStrikePoints,
+    updateLimbSever: intact.updateLimbSever,
+    updateLimbSeverOnHit: intact.updateLimbSeverOnHit,
     attachCrown: intact.attachCrown,
+    removeCrown: intact.removeCrown,
     attachShield: intact.attachShield,
     updateFace: intact.updateFace,
   };
@@ -1096,6 +1376,7 @@ export function makeWeapon(kind = 'garden_axe', { scale = 1.0, length = null } =
   root.size = b2.getSize(new THREE.Vector3());
   root.userData.isWeapon = true;
   root.userData.weaponKind = kind;
+  root.userData.localStrikeBox = b2.clone();
   return root;
 }
 
@@ -1333,6 +1614,154 @@ export function makeTree(kind = 'apple', { height = 4.2 } = {}) {
   return root;
 }
 
+const FACTION_BATTLE_RGB = {
+  apple: [0.98, 0.24, 0.18],
+  lemon: [1.00, 0.86, 0.16],
+  pear: [0.55, 0.88, 0.24],
+  plum: [0.72, 0.28, 0.92],
+};
+
+function createSquadClashVfx(kind, count = 48, seed = 1) {
+  const r = rng(seed * 97 + 13);
+  const tex = glowTexture();
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 0.14,
+    map: tex,
+    vertexColors: true,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.userData.ignoreBounds = true;
+  pts.userData.ignoreSurface = true;
+
+  const dropGeo = new THREE.BufferGeometry();
+  const dropCount = Math.max(16, Math.floor(count * 0.65));
+  const dropPos = new Float32Array(dropCount * 3);
+  const dropCol = new Float32Array(dropCount * 3);
+  dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+  dropGeo.setAttribute('color', new THREE.BufferAttribute(dropCol, 3));
+  const dropMat = new THREE.PointsMaterial({
+    size: 0.16,
+    map: tex,
+    vertexColors: true,
+    blending: THREE.NormalBlending,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+  });
+  const drops = new THREE.Points(dropGeo, dropMat);
+  drops.frustumCulled = false;
+  drops.userData.ignoreBounds = true;
+  drops.userData.ignoreSurface = true;
+
+  const factionRgb = FACTION_BATTLE_RGB[kind] || FACTION_BATTLE_RGB.apple;
+  const slots = [];
+  for (let i = 0; i < count; i++) {
+    const isGold = i % 3 !== 0;
+    const baseRgb = isGold ? [1.0, 0.72, 0.22] : [1.0, 0.92, 0.60];
+    slots.push({
+      phase: r() * 1.15,
+      period: 0.55 + r() * 0.45,
+      ox: (r() - 0.5) * 1.6,
+      oy: 0.65 + r() * 0.65,
+      oz: (r() - 0.5) * 0.6,
+      vx: (r() - 0.5) * 3.0,
+      vy: 1.8 + r() * 2.8,
+      vz: (r() - 0.2) * 2.4,
+      rgb: baseRgb,
+    });
+  }
+  const dropSlots = [];
+  for (let i = 0; i < dropCount; i++) {
+    dropSlots.push({
+      phase: r() * 1.1,
+      period: 0.6 + r() * 0.45,
+      ox: (r() - 0.5) * 1.7,
+      oy: 0.65 + r() * 0.6,
+      oz: (r() - 0.5) * 0.6,
+      vx: (r() - 0.5) * 2.8,
+      vy: 1.7 + r() * 2.6,
+      vz: (r() - 0.25) * 2.2,
+    });
+  }
+
+  const flashMat = new THREE.SpriteMaterial({
+    map: tex,
+    color: new THREE.Color(factionRgb[0], factionRgb[1], factionRgb[2]).lerp(new THREE.Color(1, 0.9, 0.55), 0.55),
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const flash = new THREE.Sprite(flashMat);
+  flash.userData.ignoreBounds = true;
+  flash.userData.ignoreSurface = true;
+
+  const group = new THREE.Group();
+  group.userData.ignoreBounds = true;
+  group.userData.ignoreSurface = true;
+  group.add(drops, pts, flash);
+  group.visible = false;
+
+  group.update = (t, active, originX, originY, originZ, fwdX, fwdZ, rightX, rightZ) => {
+    if (!active) {
+      group.visible = false;
+      return;
+    }
+    group.visible = true;
+    for (let i = 0; i < count; i++) {
+      const s = slots[i];
+      const dt = ((t + s.phase) % s.period + s.period) % s.period;
+      const life = s.period * 0.82;
+      const a = Math.max(0, 1 - dt / life);
+      const lx = s.ox + s.vx * dt;
+      const ly = s.oy + s.vy * dt - 4.8 * dt * dt;
+      const lz = s.oz + s.vz * dt;
+      pos[i * 3] = originX + lx * rightX + lz * fwdX;
+      pos[i * 3 + 1] = Math.max(originY + 0.05, originY + ly);
+      pos[i * 3 + 2] = originZ + lx * rightZ + lz * fwdZ;
+      const intensity = a * a * 3.0;
+      col[i * 3] = s.rgb[0] * intensity;
+      col[i * 3 + 1] = s.rgb[1] * intensity;
+      col[i * 3 + 2] = s.rgb[2] * intensity;
+    }
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+
+    for (let i = 0; i < dropCount; i++) {
+      const s = dropSlots[i];
+      const dt = ((t + s.phase) % s.period + s.period) % s.period;
+      const lx = s.ox + s.vx * dt;
+      const ly = s.oy + s.vy * dt - 5.4 * dt * dt;
+      const lz = s.oz + s.vz * dt;
+      dropPos[i * 3] = originX + lx * rightX + lz * fwdX;
+      dropPos[i * 3 + 1] = Math.max(originY + 0.05, originY + ly);
+      dropPos[i * 3 + 2] = originZ + lx * rightZ + lz * fwdZ;
+      dropCol[i * 3] = factionRgb[0];
+      dropCol[i * 3 + 1] = factionRgb[1];
+      dropCol[i * 3 + 2] = factionRgb[2];
+    }
+    dropGeo.attributes.position.needsUpdate = true;
+    dropGeo.attributes.color.needsUpdate = true;
+
+    const pulse = Math.pow(Math.max(0, Math.sin(t * 9.5 + seed)), 6);
+    flash.position.set(originX + fwdX * 0.25, originY + 0.96, originZ + fwdZ * 0.25);
+    flash.scale.setScalar(0.85 + pulse * 1.15);
+    flashMat.opacity = 0.24 + pulse * 0.68;
+  };
+  return group;
+}
+
 export function makeSquad(kind = 'apple', {
   count = 8,
   columns = 4,
@@ -1346,6 +1775,7 @@ export function makeSquad(kind = 'apple', {
   generalHelmet = undefined,
   shield = null,
   generalShield = undefined,
+  enableVfx = true,
   seed = 1,
 } = {}) {
   const root = new THREE.Group();
@@ -1358,8 +1788,16 @@ export function makeSquad(kind = 'apple', {
   const defaultGenShield = kind === 'apple' ? 'shield_wood' : kind === 'pear' ? 'shield_potlid' : null;
   const resolvedGenShield = generalShield === undefined ? defaultGenShield : generalShield;
 
+  if (helmet) {
+    console.warn(
+      `[FruitWars] Ignoring soldier helmet "${helmet}" in makeSquad("${kind}"): ` +
+      `only the single army general of each faction may wear a helmet, crown, or hat.`
+    );
+  }
+
   if (includeGeneral) {
-    general = makeFruitWarrior(kind, { height: generalHeight, blinkSeed: seed * 1.73 + 0.37 });
+    general = makeFruitWarrior(kind, { height: generalHeight, blinkSeed: seed * 1.73 + 0.37, isGeneral: true });
+    general.root.userData.isSquadGeneral = true;
     const gz = count > 0 ? Math.max(safeSpacing * 0.90, (generalHeight + soldierHeight) * 0.48) : 0;
     general.root.position.set(0, 0, gz);
     const gw = generalWeapon || weapon;
@@ -1386,7 +1824,6 @@ export function makeSquad(kind = 'apple', {
     const sRatio = soldierHeight < 1.0 ? Math.min(0.50, soldierHeight / 1.48) : 1.0;
     const swScale = sRatio * ((weapon === 'hoe' || weapon === 'rake') ? 0.80 : 0.96);
     if (weapon) s.attachWeapon(makeWeapon(weapon, { scale: swScale }));
-    if (helmet) s.attachCrown(helmet);
     if (shield) s.attachShield(shield, { scale: 0.92 });
     root.add(s.root);
     soldiers.push(s);
@@ -1394,6 +1831,8 @@ export function makeSquad(kind = 'apple', {
   }
 
   const all = members.map(m => m.w);
+  const clashVfx = enableVfx ? createSquadClashVfx(kind, 48, seed) : null;
+  if (clashVfx) root.add(clashVfx);
 
   function updateBattle(t, {
     mode = 'charge',
@@ -1414,70 +1853,185 @@ export function makeSquad(kind = 'apple', {
     root.position.set(0, 0, 0);
     root.rotation.set(0, 0, 0);
 
-    const clashClips = ['Swing', 'SwingHeavy', 'Shove', 'Hit'];
-    const rallyClips = ['Hop', 'Jump', 'Swing'];
+    const clashClips = ['Swing', 'SwingHeavy', 'Shove', 'Jump', 'Hit', 'Swing'];
+    const rallyClips = ['Hop', 'Jump', 'Swing', 'SwingHeavy'];
+
+    let frontY = 0;
+    let isClashingNow = false;
 
     members.forEach((m, idx) => {
-      const wx = cx + m.localX * rightX + m.localZ * fwdX;
-      const wz = cz + m.localX * rightZ + m.localZ * fwdZ;
-      const wy = terrain ? surfaceY(terrain, wx, wz, 0) : 0;
-      m.w.root.position.set(wx, wy, wz);
-      m.w.root.rotation.y = heading;
+      const cyclePeriod = m.isGeneral ? 1.05 : 0.92;
+      const lt = clashTime != null && mode === 'clash' ? Math.max(0, t - clashTime) : t;
+      const cTime = ((lt + m.phase * 1.29) % cyclePeriod + cyclePeriod) % cyclePeriod;
+      const cNorm = cTime / cyclePeriod;
 
       let clip = 'Walk';
-      let speed = 1.65;
+      let speed = 1.85;
       let ct = t + m.phase;
       let leanX = 0;
       let leanZ = 0;
       let squash = 1;
-      const yawSweep = Math.sin(t * 1.85 + m.phase * 3.1 + idx * 0.87) * (m.isGeneral ? 0.055 : 0.11);
+      let yLift = 0;
+      let lungeFwd = 0;
+      let sidestep = 0;
+      let mood = 'march';
+      const yawSweep = Math.sin(t * 2.4 + m.phase * 3.4 + idx * 0.91) * (m.isGeneral ? 0.14 : 0.22);
 
-      const applyClashRecoil = (lt) => {
-        const pulsePeriod = 1.18;
-        const pTime = ((lt + m.phase * 1.37) % pulsePeriod + pulsePeriod) % pulsePeriod;
-        if (pTime < 0.24) {
-          const rk = Math.sin((pTime / 0.24) * Math.PI) * Math.exp(-pTime * 4.5);
-          leanX -= rk * 0.22;
-          leanZ += (idx % 2 === 0 ? 1 : -1) * rk * 0.09;
-          squash = 1 - rk * 0.075;
+      const applyDynamicClash = (timeBase) => {
+        isClashingNow = true;
+        const role = idx % 4;
+        if (m.isGeneral) {
+          // Generals alternate heavy leaping slashes and commanding shoves
+          if (cNorm < 0.22) {
+            const windK = Math.sin((cNorm / 0.22) * Math.PI);
+            clip = 'Jump';
+            speed = 1.45;
+            yLift = windK * 0.36;
+            lungeFwd = (cNorm / 0.22) * 0.22;
+            leanX = -0.10 + windK * 0.16;
+            squash = 1 + windK * 0.12;
+            mood = 'rally';
+          } else if (cNorm < 0.62) {
+            const strikeK = (cNorm - 0.22) / 0.40;
+            const snap = Math.sin(strikeK * Math.PI);
+            clip = 'SwingHeavy';
+            speed = 1.55;
+            lungeFwd = 0.22 - strikeK * 0.12;
+            leanX = 0.18 * snap;
+            leanZ = Math.sin(strikeK * Math.PI * 2) * 0.10;
+            squash = 1 - snap * 0.11;
+            mood = 'fierce';
+          } else {
+            const recK = (cNorm - 0.62) / 0.38;
+            clip = 'Shove';
+            speed = 1.35;
+            lungeFwd = (1 - recK) * 0.14;
+            sidestep = Math.sin(recK * Math.PI) * 0.14;
+            leanX = -0.06 * Math.sin(recK * Math.PI);
+            mood = 'fierce';
+          }
+        } else if (role === 0) {
+          // Aggressive lunging striker
+          clip = cNorm < 0.55 ? 'SwingHeavy' : 'Swing';
+          speed = 1.65;
+          const p = Math.sin(cNorm * Math.PI);
+          lungeFwd = p * 0.28;
+          yLift = Math.pow(p, 2) * 0.16;
+          leanX = p * 0.18;
+          squash = 1 - p * 0.10;
+          mood = 'fierce';
+        } else if (role === 1) {
+          // Hopping flanker
+          clip = cNorm < 0.45 ? 'Hop' : 'Swing';
+          speed = 1.7;
+          const jumpArc = Math.sin(Math.min(1, cNorm / 0.55) * Math.PI);
+          yLift = jumpArc * 0.32;
+          sidestep = Math.sin(timeBase * 3.1 + idx) * 0.24;
+          lungeFwd = jumpArc * 0.22;
+          leanZ = Math.cos(timeBase * 3.1 + idx) * 0.12;
+          squash = 1 + jumpArc * 0.09;
+          mood = 'rally';
+        } else if (role === 2) {
+          // Shield/weapon bash & parry recoil
+          if (cNorm < 0.48) {
+            clip = 'Shove';
+            speed = 1.5;
+            const bash = Math.sin((cNorm / 0.48) * Math.PI);
+            lungeFwd = bash * 0.24;
+            leanX = bash * 0.16;
+            mood = 'fierce';
+          } else {
+            clip = 'Hit';
+            speed = 1.45;
+            const rec = Math.sin(((cNorm - 0.48) / 0.52) * Math.PI) * Math.exp(-(cNorm - 0.48) * 3.2);
+            lungeFwd = -rec * 0.26;
+            leanX = -rec * 0.24;
+            leanZ = (idx % 2 === 0 ? 1 : -1) * rec * 0.14;
+            squash = 1 - rec * 0.12;
+            mood = 'shock';
+          }
+        } else {
+          // Alternating strike & dodge step
+          clip = clashClips[(idx + Math.floor(timeBase * 1.4)) % clashClips.length];
+          speed = 1.6;
+          const wave = Math.sin(cNorm * Math.PI * 2);
+          lungeFwd = Math.max(-0.18, wave * 0.22);
+          sidestep = Math.cos(cNorm * Math.PI * 2) * 0.20;
+          yLift = Math.max(0, wave) * 0.14;
+          leanX = wave * 0.15;
+          mood = clip === 'Hit' ? 'shock' : 'fierce';
         }
       };
 
       if (mode === 'charge') {
         if (stalledAtFront) {
-          clip = m.isGeneral ? 'SwingHeavy' : clashClips[idx % clashClips.length];
-          speed = 1.35;
-          applyClashRecoil(t);
+          ct = lt + m.phase;
+          applyDynamicClash(t);
         } else {
-          clip = m.isGeneral ? 'Walk' : (idx % 4 === 0 ? 'Hop' : 'Walk');
-          speed = 1.65;
-          leanX = (m.isGeneral ? 0.11 : 0.14) + Math.sin(t * 4.2 + m.phase * 2.0) * 0.03;
+          const strideBounce = Math.abs(Math.sin(t * 7.2 + m.phase * 2.5));
+          clip = m.isGeneral ? 'Walk' : (idx % 3 === 0 ? 'Hop' : 'Walk');
+          speed = m.isGeneral ? 1.85 : 2.05;
+          yLift = idx % 3 === 0 ? strideBounce * 0.16 : strideBounce * 0.04;
+          sidestep = Math.sin(t * 3.0 + m.phase * 2.1) * 0.09;
+          leanX = (m.isGeneral ? 0.15 : 0.20) + Math.sin(t * 5.2 + m.phase * 2.0) * 0.05;
+          leanZ = Math.sin(t * 4.5 + idx) * 0.06;
+          squash = 1 - strideBounce * 0.04;
+          mood = 'fierce';
         }
       } else if (mode === 'clash') {
         if (clashTime != null && t < clashTime) {
-          clip = 'Walk';
-          speed = 1.7;
-          leanX = 0.12;
+          clip = idx % 3 === 0 ? 'Hop' : 'Walk';
+          speed = 2.0;
+          leanX = 0.18;
+          yLift = Math.abs(Math.sin(t * 6.5 + m.phase)) * 0.08;
+          mood = 'fierce';
         } else {
-          const lt = clashTime != null ? t - clashTime : t;
-          clip = m.isGeneral ? 'SwingHeavy' : clashClips[idx % clashClips.length];
           ct = lt + m.phase;
-          speed = 1.35;
-          applyClashRecoil(lt);
+          applyDynamicClash(lt);
         }
       } else if (mode === 'rally') {
         clip = m.isGeneral ? 'SwingHeavy' : rallyClips[idx % rallyClips.length];
-        speed = 1.25;
-        leanX = Math.sin(t * 2.4 + m.phase) * 0.04;
+        speed = 1.5;
+        const bounce = Math.pow(Math.max(0, Math.sin(t * 4.2 + m.phase * 2.0)), 2);
+        yLift = bounce * 0.24;
+        leanX = Math.sin(t * 3.1 + m.phase) * 0.10;
+        squash = 1 + bounce * 0.08;
+        mood = 'rally';
       } else if (mode === 'idle') {
         clip = 'Idle';
         speed = 1.0;
+        mood = 'neutral';
       }
 
-      const breath = Math.sin(t * 2.5 + m.phase * 2.3) * 0.014;
+      const wx = cx + (m.localX + sidestep) * rightX + (m.localZ + lungeFwd) * fwdX;
+      const wz = cz + (m.localX + sidestep) * rightZ + (m.localZ + lungeFwd) * fwdZ;
+      const wy = terrain ? surfaceY(terrain, wx, wz, 0) : 0;
+      if (m.isGeneral || idx === 0) frontY = wy;
+      m.w.root.position.set(wx, wy + yLift, wz);
+      m.w.root.rotation.y = heading;
+
+      const breath = Math.sin(t * 2.8 + m.phase * 2.3) * 0.016;
       m.w.setPose({ rotY: yawSweep, leanX, leanZ, squash, breath });
       m.w.animate(clip, ct, { speed, loop: true });
+      m.w.updateFace(t, { mood, blinkSeed: m.w.root.userData.blinkSeed });
     });
+
+    if (clashVfx) {
+      const frontOffset = includeGeneral
+        ? Math.max(safeSpacing * 1.18, (generalHeight + soldierHeight) * 0.56)
+        : safeSpacing * 0.52;
+      clashVfx.update(
+        t,
+        isClashingNow,
+        cx + fwdX * frontOffset,
+        frontY,
+        cz + fwdZ * frontOffset,
+        fwdX,
+        fwdZ,
+        rightX,
+        rightZ,
+      );
+    }
   }
 
   function setMarch(t, { speed = 1.6, terrain = null, basePos = [0, 0], heading = 0 } = {}) {
@@ -1736,4 +2290,118 @@ export function resolveCollisions(actors, {
     }
   }
   return nodes.length;
+}
+
+// Enforce canonical Fruit Wars headwear rule:
+// Characters wearing hats, helmets, or crowns are exclusively army generals,
+// and strictly only 1 character per faction may wear a helmet, crown, or hat in a scene.
+export function enforceSingleFactionGeneralHeadwear(scene) {
+  if (!scene || typeof scene.traverse !== 'function') return [];
+  const byFaction = new Map();
+  scene.traverse(obj => {
+    if (!obj?.userData?.isWarrior || !obj.userData.hasHeadwear) return;
+    const faction = String(obj.userData.warriorKind || 'unknown').toLowerCase();
+    if (!byFaction.has(faction)) byFaction.set(faction, []);
+    byFaction.get(faction).push(obj);
+  });
+
+  const stripped = [];
+  for (const [faction, bearers] of byFaction.entries()) {
+    if (bearers.length <= 1) continue;
+    // Prefer a standalone hero general over a squad general, then taller height, then first added
+    bearers.sort((a, b) => {
+      const aStandalone = a.userData.isSquadGeneral ? 0 : 1;
+      const bStandalone = b.userData.isSquadGeneral ? 0 : 1;
+      if (aStandalone !== bStandalone) return bStandalone - aStandalone;
+      return (b.userData.warriorHeight || 0) - (a.userData.warriorHeight || 0);
+    });
+    for (let i = 1; i < bearers.length; i++) {
+      const extra = bearers[i];
+      if (typeof extra.userData.removeCrown === 'function') {
+        extra.userData.removeCrown();
+      } else if (extra.userData.crownSocket) {
+        const sock = extra.userData.crownSocket;
+        for (const ch of [...sock.children]) {
+          if (ch.userData?.isHeadwear || ch.userData?.isGear) sock.remove(ch);
+        }
+        extra.userData.hasHeadwear = false;
+        extra.userData.isGeneral = false;
+      }
+      stripped.push({ faction, object: extra });
+    }
+    console.warn(
+      `[FruitWars] Faction "${faction}" had ${bearers.length} characters wearing headwear; ` +
+      `stripped ${bearers.length - 1} duplicate(s) to enforce 1 general with helmet/crown/hat per faction.`
+    );
+  }
+  return stripped;
+}
+
+const _hitSolveCache = new WeakMap();
+let _attackerHitId = 0;
+
+// Deterministic, seek-safe 3D physical weapon-to-target collision solver.
+// Finds the exact wt where attacker's weapon striking head physically enters target's
+// 3D body or limb collider while moving with active strike velocity — independent of
+// clip duration, playback speed, or weapon type.
+export function findWeaponHit(attacker, target, stepFn, {
+  parts = ['Body'],
+  tMin = 0.0,
+  tMax = 2.6,
+  step = 1 / 120,
+  hitMargin = 0.04,
+  minStrikeSpeed = 0.65,
+  currentWt = null,
+  cacheKey = null,
+} = {}) {
+  const targetObj = target?.intact || target;
+  if (!attacker || !targetObj || typeof attacker.getWeaponStrikePoints !== 'function' || typeof targetObj.getPartWorldBox !== 'function') {
+    return { hit: false, tHit: Infinity, hitPoint: null, part: null, dir: new THREE.Vector3(1, 0, 0) };
+  }
+
+  if (!attacker.root.userData._hitSolverId) attacker.root.userData._hitSolverId = ++_attackerHitId;
+  const key = cacheKey || `${attacker.root.userData._hitSolverId}:${parts.join(',')}:${tMin}:${tMax}:${hitMargin}`;
+  let perTarget = _hitSolveCache.get(targetObj.root);
+  if (perTarget?.has(key)) return perTarget.get(key);
+  if (!perTarget) {
+    perTarget = new Map();
+    _hitSolveCache.set(targetObj.root, perTarget);
+  }
+
+  let prevPts = null;
+  let result = { hit: false, tHit: Infinity, hitPoint: null, part: null, dir: new THREE.Vector3(1, 0, 0) };
+  const tmpCenter = new THREE.Vector3();
+  const tmpVel = new THREE.Vector3();
+  const tmpToTarget = new THREE.Vector3();
+
+  for (let wt = tMin; wt <= tMax + 1e-6; wt += step) {
+    stepFn(wt);
+    const pts = attacker.getWeaponStrikePoints();
+    if (prevPts && prevPts.length === pts.length && pts.length > 0) {
+      for (const part of parts) {
+        const { box, center } = targetObj.getPartWorldBox(part);
+        const testBox = box.clone().expandByScalar(hitMargin);
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          if (!testBox.containsPoint(p)) continue;
+          tmpVel.subVectors(p, prevPts[i]).divideScalar(step);
+          const speed = tmpVel.length();
+          tmpToTarget.subVectors(center, prevPts[i]);
+          if (speed >= minStrikeSpeed && tmpVel.dot(tmpToTarget) > 0) {
+            tmpCenter.copy(p);
+            const hitDir = tmpVel.clone().normalize();
+            result = { hit: true, tHit: wt, hitPoint: tmpCenter.clone(), part, dir: hitDir };
+            break;
+          }
+        }
+        if (result.hit) break;
+      }
+    }
+    if (result.hit) break;
+    prevPts = pts.map(p => p.clone());
+  }
+
+  perTarget.set(key, result);
+  if (currentWt !== null) stepFn(currentWt);
+  return result;
 }

@@ -836,14 +836,14 @@ def run_build_new(proj_dir, music_path, force=False):
     lines_audio = []
     meta = []
     captions = []
-    cur_t = 0.28
+    cur_t = 0.12
 
     print(f"[build-new] {proj_dir.name}: {len(items)} lines, music={Path(music_path).name}")
     for pos, item in enumerate(items):
         idx = int(item.get("id", pos + 1))
         spk = item.get("speaker", "narrator")
         text = item["text"]
-        pause_after = float(item.get("pauseAfter", 0.30))
+        pause_after = float(item.get("pauseAfter", 0.12))
         spec = cast.get(spk) or cast["narrator"]
         wav_path = gem_dir / f"line_{idx:02d}.wav"
 
@@ -872,10 +872,10 @@ def run_build_new(proj_dir, music_path, force=False):
         print(f"  #{idx:02d} Shot {item['shot']:02d} [{spk:13s}] ({used_model}) {start:6.2f}s -> {end:6.2f}s ({dur:4.2f}s)", flush=True)
         cur_t = end + pause_after
 
-    main_dur = round(math.ceil((cur_t + 1.15) * 10.0) / 10.0, 2)
+    main_dur = round(math.ceil((cur_t + 0.65) * 10.0) / 10.0, 2)
     print(f"\nComputed MAIN_DUR = {main_dur:.2f}s (total with 2.80s intro = {main_dur + 2.80:.2f}s)")
-    if main_dur < 72.0:
-        raise RuntimeError(f"MAIN_DUR={main_dur:.2f}s < 72.0s threshold!")
+    if main_dur < 27.0:
+        raise RuntimeError(f"MAIN_DUR={main_dur:.2f}s < 27.0s threshold!")
 
     n_main = int(round(main_dur * SR))
     vo = np.zeros((n_main, 2), dtype=np.float32)

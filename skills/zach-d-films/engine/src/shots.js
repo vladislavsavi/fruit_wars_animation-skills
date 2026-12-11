@@ -21,6 +21,7 @@ import {
   glowSprite,
   sparks,
   juiceSplash,
+  hitBurst,
 } from './props.js';
 import { lerp, easeOut, easeInOut, range, V, cam, place, orbitPos, shake, impactShake, timeWarp } from './anim.js';
 
@@ -213,9 +214,9 @@ function shot3({ makeStage }) {
   cp3.userData.collisionFixed = cc3.userData.collisionFixed = true;
   scene.add(well3, bh3, cp3, cc3);
 
-  // Background clashing squads
-  const bgApple = makeSquad('apple', { count: 5, columns: 3, spacing: 1.28, soldierHeight: 1.2, generalHeight: 1.45, weapon: 'stick', seed: 11 });
-  const bgLemon = makeSquad('lemon', { count: 5, columns: 3, spacing: 1.28, soldierHeight: 1.2, generalHeight: 1.45, weapon: 'garden_shears', seed: 12 });
+  // Background clashing squads (soldiers only — foreground generals hold the sole faction helmets)
+  const bgApple = makeSquad('apple', { count: 5, columns: 3, spacing: 1.28, soldierHeight: 1.2, includeGeneral: false, weapon: 'stick', seed: 11 });
+  const bgLemon = makeSquad('lemon', { count: 5, columns: 3, spacing: 1.28, soldierHeight: 1.2, includeGeneral: false, weapon: 'garden_shears', seed: 12 });
   scene.add(bgApple.root, bgLemon.root);
 
   // Foreground generals duel
@@ -232,17 +233,13 @@ function shot3({ makeStage }) {
   lemonGen.attachCrown('helm_lemon');
   scene.add(lemonGen.root);
 
-  const sp = sparks(130, { speed: 2.5, spread: 1.5, gravity: -4.0, life: 0.85, size: 0.032, seed: 7, color: [1, 0.6, 0.2], dir: V(1, 0.5, 0.2) });
-  sp.position.set(0.18, 0.95, 0.38);
-  scene.add(sp);
-
-  const juice = juiceSplash('apple', 75, { speed: 2.3, spread: 1.4, gravity: -6.8, life: 0.78, size: 0.044, seed: 17 });
-  juice.position.set(0.18, 0.95, 0.35);
-  scene.add(juice);
-
-  const flash = glowSprite(0xff9a44, 0.55);
-  flash.position.set(0.18, 0.95, 0.42);
-  scene.add(flash);
+  const burst = hitBurst('apple', {
+    sparkCount: 150, juiceCount: 95, emberCount: 55,
+    flashColor: 0xffaa44, flashSize: 0.95, speed: 3.1, spread: 1.55, seed: 7,
+    dir: V(1, 0.55, 0.2),
+  });
+  burst.position.set(0.18, 0.95, 0.38);
+  scene.add(burst);
 
   const TI = 1.28;
   const c = cam(44);
@@ -258,13 +255,16 @@ function shot3({ makeStage }) {
       // Lemon General leaps then unleashes SwingHeavy hitting around wt = TI
       const leapK = easeInOut(range(wt, 0.0, 0.82));
       const lx = lerp(-1.55, -0.58, leapK);
-      lemonGen.placeOn(arena, lx, 0.35, Math.PI / 2);
+      const leapArc = Math.sin(range(wt, 0.05, 0.78) * Math.PI) * 0.42;
+      lemonGen.placeOn(arena, lx, 0.35, Math.PI / 2, leapArc);
       if (wt < 0.62) {
-        lemonGen.animate('Jump', wt, { speed: 1.0, loop: false });
+        lemonGen.setPose({ leanX: 0.16, squash: 1.08 });
+        lemonGen.animate('Jump', wt, { speed: 1.15, loop: false });
         lemonGen.updateFace(wt, { mood: 'rally', lookX: 0.35 });
       } else {
         const b = range(wt, 0.62, 0.80);
-        lemonGen.animate('SwingHeavy', wt - 0.62, { speed: 1.18, loop: false, blendFrom: 'Jump', blend: b });
+        lemonGen.setPose({ leanX: 0.24 * (1 - b * 0.3), squash: 1 - b * 0.08 });
+        lemonGen.animate('SwingHeavy', wt - 0.62, { speed: 1.25, loop: false, blendFrom: 'Jump', blend: b });
         lemonGen.updateFace(wt, { mood: 'fierce', lookX: 0.35 });
       }
 
@@ -283,12 +283,7 @@ function shot3({ makeStage }) {
       resolveCollisions([appleGen, lemonGen, bgApple, bgLemon, well3, bh3, cp3, cc3], { terrain: arena, padding: 0.18 });
 
       const it = wt - TI;
-      sp.update(it);
-      juice.update(it);
-
-      const f = it >= 0 && it < 0.28 ? Math.sin((it / 0.28) * Math.PI) : 0;
-      flash.scale.setScalar(0.18 + f * 0.85);
-      flash.material.opacity = f * 0.92;
+      burst.update(it);
 
       const k = easeInOut(range(t, 0, 3.2));
       const imp = impactShake(wt, TI, 3.2, 7.0);

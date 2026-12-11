@@ -2,6 +2,19 @@
   "world": "The Garden",
   "worldRu": "Огород",
   "totalRegions": 26,
+  "headwearRule": {
+    "maxHeadwearPerFaction": 1,
+    "generalsOnly": true,
+    "soldiersBareHeaded": true,
+    "generalsImmuneToSlicingAndLimbSever": true,
+    "description": "Characters wearing hats, helmets, or crowns are exclusively army generals; strictly only 1 character per faction may wear a helmet, crown, or hat. Generals must never have their limbs severed or be sliced in half."
+  },
+  "diplomacyRule": {
+    "freeForAll": true,
+    "temporaryAlliancesAllowed": true,
+    "permanentAlliances": false,
+    "description": "All four factions are always in a 4-way free-for-all against every other faction (Apple vs. Lemon vs. Pear vs. Plum). Factions may form brief, opportunistic, tactical alliances out of convenience or against a mutual threat, but alliances never last long and always collapse into betrayal or renewed all-out war."
+  },
   "battlegrounds": {
     "gardenBeds": "garden_beds",
     "orchardCourtyard": "orchard_courtyard",
@@ -65,7 +78,7 @@
       "role": "Epic Trailer Narrator",
       "blend": [["am_onyx", 0.62], ["am_fenrir", 0.38]],
       "lang": "en-us",
-      "speed": 1.05,
+      "speed": 1.12,
       "pitchSemitones": 0.0,
       "style": "epic_trailer"
     },
@@ -73,7 +86,7 @@
       "role": "Fast Explainer Narrator",
       "voice": "am_adam",
       "lang": "en-us",
-      "speed": 1.08,
+      "speed": 1.14,
       "pitchSemitones": 0.0,
       "style": "explainer"
     },
@@ -82,7 +95,7 @@
       "faction": "apple",
       "blend": [["am_fenrir", 0.78], ["am_onyx", 0.22]],
       "lang": "en-us",
-      "speed": 1.00,
+      "speed": 1.08,
       "pitchSemitones": -0.5,
       "style": "helmet_general"
     },
@@ -91,7 +104,7 @@
       "faction": "lemon",
       "voice": "am_puck",
       "lang": "en-us",
-      "speed": 1.14,
+      "speed": 1.18,
       "pitchSemitones": 1.2,
       "style": "fierce_raider"
     },
@@ -100,7 +113,7 @@
       "faction": "pear",
       "voice": "bm_george",
       "lang": "en-gb",
-      "speed": 1.00,
+      "speed": 1.07,
       "pitchSemitones": 0.0,
       "style": "tactical_engineer"
     },
@@ -109,15 +122,15 @@
       "faction": "plum",
       "blend": [["bm_fable", 0.70], ["bm_lewis", 0.30]],
       "lang": "en-gb",
-      "speed": 0.96,
+      "speed": 1.04,
       "pitchSemitones": -1.0,
       "style": "shadow_marshal"
     },
-    "soldier_apple": { "role": "Apple Soldier", "faction": "apple", "voice": "am_liam", "lang": "en-us", "speed": 1.06, "pitchSemitones": 0.0, "style": "helmet_general" },
-    "soldier_lemon": { "role": "Lemon Raider", "faction": "lemon", "voice": "am_eric", "lang": "en-us", "speed": 1.12, "pitchSemitones": 0.5, "style": "fierce_raider" },
-    "soldier_pear": { "role": "Pear Sapper", "faction": "pear", "voice": "bm_daniel", "lang": "en-gb", "speed": 1.02, "pitchSemitones": 0.0, "style": "tactical_engineer" },
-    "soldier_plum": { "role": "Plum Scout", "faction": "plum", "voice": "af_nova", "lang": "en-us", "speed": 1.04, "pitchSemitones": -0.3, "style": "shadow_marshal" },
-    "donkey": { "role": "The Garden Donkey", "voice": null, "silentCanon": true, "sfx": ["snort", "ear_flick"] }
+    "soldier_apple": { "role": "Apple Soldier", "faction": "apple", "voice": "am_liam", "lang": "en-us", "speed": 1.12, "pitchSemitones": 0.0, "style": "helmet_general" },
+    "soldier_lemon": { "role": "Lemon Raider", "faction": "lemon", "voice": "am_eric", "lang": "en-us", "speed": 1.16, "pitchSemitones": 0.5, "style": "fierce_raider" },
+    "soldier_pear": { "role": "Pear Sapper", "faction": "pear", "voice": "bm_daniel", "lang": "en-gb", "speed": 1.09, "pitchSemitones": 0.0, "style": "tactical_engineer" },
+    "soldier_plum": { "role": "Plum Scout", "faction": "plum", "voice": "af_nova", "lang": "en-us", "speed": 1.11, "pitchSemitones": -0.3, "style": "shadow_marshal" },
+    "donkey": { "role": "The Garden Donkey", "voice": null, "silentCanon": true, "neverMentionedInScriptOrCaptions": true, "sfx": ["snort", "ear_flick"] }
   },
   "factions": [
     {
@@ -132,10 +145,11 @@
       "treeModel": "apple_tree",
       "primaryWeapons": ["garden_axe", "stick"],
       "generalSpeaker": "crisp",
+      "generalHelmet": "helm_apple",
       "soldierSpeaker": "soldier_apple",
       "generalHeight": 1.65,
       "soldierHeight": 1.30,
-      "rivals": ["lemon", "plum"],
+      "rivals": ["lemon", "pear", "plum"],
       "places": ["West Orchard Gate", "Cider Ridge", "Old Palisade", "Oak Supply Road", "The Cider Brook"]
     },
     {
@@ -150,10 +164,11 @@
       "treeModel": "lemon_tree",
       "primaryWeapons": ["garden_shears", "glass_bottle", "garden_axe"],
       "generalSpeaker": "zest",
+      "generalHelmet": "helm_lemon",
       "soldierSpeaker": "soldier_lemon",
       "generalHeight": 1.65,
       "soldierHeight": 1.30,
-      "rivals": ["apple", "pear"],
+      "rivals": ["apple", "pear", "plum"],
       "places": ["Citric Outpost", "Dusty Berm", "Salt Crag", "Sun-Scorched Ford", "Acid Ditch"]
     },
     {
@@ -168,10 +183,11 @@
       "treeModel": "pear_tree",
       "primaryWeapons": ["hoe", "rake"],
       "generalSpeaker": "bosc",
+      "generalHelmet": "helm_pear",
       "soldierSpeaker": "soldier_pear",
       "generalHeight": 1.65,
       "soldierHeight": 1.30,
-      "rivals": ["lemon", "plum"],
+      "rivals": ["apple", "lemon", "plum"],
       "places": ["North Terrace", "Stone Rampart", "High Watchtower", "Terrace Spur", "Irrigation Canal"]
     },
     {
@@ -186,10 +202,11 @@
       "treeModel": "plum_tree",
       "primaryWeapons": ["garden_shears", "glass_bottle", "stick"],
       "generalSpeaker": "damson",
+      "generalHelmet": "helm_plum",
       "soldierSpeaker": "soldier_plum",
       "generalHeight": 1.65,
       "soldierHeight": 1.30,
-      "rivals": ["apple", "pear"],
+      "rivals": ["apple", "lemon", "pear"],
       "places": ["Fog Crossing", "Compost Trench", "Reed Marsh", "Twilight Hollow", "Misty Creek"]
     }
   ]

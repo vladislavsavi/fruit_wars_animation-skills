@@ -27,54 +27,61 @@ from scipy import signal
 
 SR = 44100
 ROOT = Path.cwd()
-DEFAULT_MUSIC = Path(r"C:\Users\vladi\.gemini\antigravity\scratch\animation-skills\kit\music\Clash_Defiant.mp3")
+ENGINE_ROOT = Path(__file__).resolve().parent
+REPO_CANDIDATES = [
+    ENGINE_ROOT.parents[2] if len(ENGINE_ROOT.parents) >= 3 else ENGINE_ROOT,
+    Path("/Users/deadpixel/Documents/fruit_wars_animation-skills"),
+    Path(r"C:\Users\vladi\.gemini\antigravity\scratch\animation-skills"),
+    Path.home() / ".gemini" / "config" / "plugins" / "animation-skills",
+]
+DEFAULT_MUSIC = next(
+    (r / "kit" / "music" / "Clash_Defiant.mp3" for r in REPO_CANDIDATES if (r / "kit" / "music" / "Clash_Defiant.mp3").exists()),
+    REPO_CANDIDATES[-1] / "kit" / "music" / "Clash_Defiant.mp3",
+)
 PLUGIN_MUSIC = Path.home() / ".gemini" / "config" / "plugins" / "animation-skills" / "kit" / "music" / "Clash_Defiant.mp3"
 
-LORE_CANDIDATES = [
-    Path(r"C:\Users\vladi\.gemini\antigravity\scratch\animation-skills\lore\factions.json"),
-    Path.home() / ".gemini" / "config" / "plugins" / "animation-skills" / "lore" / "factions.json",
-]
+LORE_CANDIDATES = [r / "lore" / "factions.json" for r in REPO_CANDIDATES]
 
 DEFAULT_VOICE_CAST = {
     "narrator": {
         "blend": [["am_onyx", 0.62], ["am_fenrir", 0.38]],
         "lang": "en-us",
-        "speed": 1.05,
+        "speed": 1.12,
         "pitchSemitones": 0.0,
         "style": "epic_trailer",
     },
     "crisp": {
         "blend": [["am_fenrir", 0.78], ["am_onyx", 0.22]],
         "lang": "en-us",
-        "speed": 1.00,
+        "speed": 1.08,
         "pitchSemitones": -0.5,
         "style": "helmet_general",
     },
     "zest": {
         "voice": "am_puck",
         "lang": "en-us",
-        "speed": 1.14,
+        "speed": 1.18,
         "pitchSemitones": 1.2,
         "style": "fierce_raider",
     },
     "bosc": {
         "voice": "bm_george",
         "lang": "en-gb",
-        "speed": 1.00,
+        "speed": 1.07,
         "pitchSemitones": 0.0,
         "style": "tactical_engineer",
     },
     "damson": {
         "blend": [["bm_fable", 0.70], ["bm_lewis", 0.30]],
         "lang": "en-gb",
-        "speed": 0.96,
+        "speed": 1.04,
         "pitchSemitones": -1.0,
         "style": "shadow_marshal",
     },
-    "soldier_apple": {"voice": "am_liam", "lang": "en-us", "speed": 1.06, "pitchSemitones": 0.0, "style": "helmet_general"},
-    "soldier_lemon": {"voice": "am_eric", "lang": "en-us", "speed": 1.12, "pitchSemitones": 0.5, "style": "fierce_raider"},
-    "soldier_pear": {"voice": "bm_daniel", "lang": "en-gb", "speed": 1.02, "pitchSemitones": 0.0, "style": "tactical_engineer"},
-    "soldier_plum": {"voice": "af_nova", "lang": "en-us", "speed": 1.04, "pitchSemitones": -0.3, "style": "shadow_marshal"},
+    "soldier_apple": {"voice": "am_liam", "lang": "en-us", "speed": 1.12, "pitchSemitones": 0.0, "style": "helmet_general"},
+    "soldier_lemon": {"voice": "am_eric", "lang": "en-us", "speed": 1.16, "pitchSemitones": 0.5, "style": "fierce_raider"},
+    "soldier_pear": {"voice": "bm_daniel", "lang": "en-gb", "speed": 1.09, "pitchSemitones": 0.0, "style": "tactical_engineer"},
+    "soldier_plum": {"voice": "af_nova", "lang": "en-us", "speed": 1.11, "pitchSemitones": -0.3, "style": "shadow_marshal"},
 }
 
 DEFAULT_MIX = {
@@ -97,6 +104,9 @@ def find_ffmpeg():
     exe = shutil.which("ffmpeg")
     if exe:
         return exe
+    for cand in ("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"):
+        if os.path.exists(cand):
+            return cand
     cand = os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WinGet\Links\ffmpeg.exe")
     if os.path.exists(cand):
         return cand
@@ -127,8 +137,7 @@ def find_kit_models(proj_dir):
     candidates = [
         proj_dir.parent / "animation-skills" / "kit" / "models",
         proj_dir.parent.parent / "kit" / "models",
-        Path(r"C:\Users\vladi\.gemini\antigravity\scratch\animation-skills\kit\models"),
-        Path.home() / ".gemini" / "config" / "plugins" / "animation-skills" / "kit" / "models",
+        *(r / "kit" / "models" for r in REPO_CANDIDATES),
     ]
     for d in candidates:
         if (d / "kokoro-v1.0.onnx").exists() and (d / "voices-v1.0.bin").exists():
@@ -497,7 +506,7 @@ def run_remix_existing(proj_dir, music_path, in_mp4, out_mp4):
     print(f"REMIX_EXISTING_OK -> {out_mp4}")
 
 
-def run_build_new(proj_dir, music_path, force=False):
+def run_build_new(proj_dir, music_path, force=False, min_dur=27.0):
     cast, mix_cfg = load_lore_config()
     raw_script = json.loads((proj_dir / "script.json").read_text(encoding="utf-8"))
     items = raw_script["lines"] if isinstance(raw_script, dict) else raw_script
@@ -509,14 +518,14 @@ def run_build_new(proj_dir, music_path, force=False):
     lines_audio = []
     meta = []
     captions = []
-    cur_t = 0.28
+    cur_t = 0.12
 
     print(f"[build-new-kokoro] {proj_dir.name}: {len(items)} lines, music={music_path.name}")
     for pos, item in enumerate(items):
         idx = int(item.get("id", pos + 1))
         spk = item.get("speaker", "narrator")
         text = item["text"]
-        pause_after = float(item.get("pauseAfter", 0.30))
+        pause_after = float(item.get("pauseAfter", 0.12))
         spec = cast.get(spk) or cast["narrator"]
         wav_path = vo_dir / f"line_{idx:02d}.wav"
 
@@ -552,10 +561,10 @@ def run_build_new(proj_dir, music_path, force=False):
         print(f"  #{idx:02d} Shot {item['shot']:02d} [{spk:13s}] ({src_mode}) {start:6.2f}s -> {end:6.2f}s ({dur:4.2f}s)", flush=True)
         cur_t = end + pause_after
 
-    main_dur = round(math.ceil((cur_t + 1.15) * 10.0) / 10.0, 2)
+    main_dur = round(math.ceil((cur_t + 0.65) * 10.0) / 10.0, 2)
     print(f"\nComputed MAIN_DUR = {main_dur:.2f}s (total with 2.80s intro = {main_dur + 2.80:.2f}s)")
-    if main_dur < 72.0:
-        raise RuntimeError(f"MAIN_DUR={main_dur:.2f}s < 72.0s threshold!")
+    if main_dur < min_dur:
+        raise RuntimeError(f"MAIN_DUR={main_dur:.2f}s < {min_dur:.1f}s threshold!")
 
     n_main = int(round(main_dur * SR))
     vo = np.zeros((n_main, 2), dtype=np.float32)
@@ -598,6 +607,7 @@ def main():
     p.add_argument("--in-mp4")
     p.add_argument("--out-mp4")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--min-dur", type=float, default=27.0)
     args = p.parse_args()
 
     music_path = resolve_default_music(args.music)
@@ -606,7 +616,7 @@ def main():
             p.error("--in-mp4 and --out-mp4 are required with --remix-existing")
         run_remix_existing(ROOT, music_path, args.in_mp4, args.out_mp4)
     elif args.build_new:
-        run_build_new(ROOT, music_path, force=args.force)
+        run_build_new(ROOT, music_path, force=args.force, min_dur=args.min_dur)
     else:
         p.error("Pass --remix-existing or --build-new")
 

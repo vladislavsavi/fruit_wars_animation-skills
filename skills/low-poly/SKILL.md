@@ -62,4 +62,4 @@ Copy `template.html` next to the spec, set `"template": "my-scene.html"`, and ch
 - Named after the style of "low poly shorts" videos; not affiliated with any channel.
 
 ## Fruit Wars lore
-When the user asks for a Fruit Wars frontline soldier vignette, read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical border zones, faction names, and soldier/general stories.
+When the user asks for a Fruit Wars frontline soldier vignette, read `<SKILL_DIR>/../../lore/FRUIT_WARS_LORE.md` and `<SKILL_DIR>/../../lore/factions.json` via `read_file` for canonical border zones, faction names, and soldier/general stories. **Headwear & immunity rules:** characters wearing helmets, crowns, or hats are **army generals**, **only 1 character per faction** may wear a helmet, crown, or hat (rank-and-file soldiers are always bare-headed), and **generals must never have limbs severed or be sliced in half**. **Donkey rule:** if the Donkey appears in the background, never mention him in text or voiceover.
